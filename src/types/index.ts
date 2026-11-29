@@ -211,6 +211,19 @@ export interface PawnTransaction {
   disbursement?: { processed_at: string; amount: number; method: string } | null;
   payments?: Payment[];
   extensions?: PawnExtension[];
+  media?: PawnMedia[];
+  created_at: string;
+}
+
+export type PawnMediaType = 'KTP' | 'HOLDING_FORM' | 'ITEM' | 'VIDEO';
+
+export interface PawnMedia {
+  id: string;
+  pawn_transaction_id: string;
+  media_type: PawnMediaType;
+  object_key: string;
+  view_url?: string;
+  telegram_sent_at?: string | null;
   created_at: string;
 }
 

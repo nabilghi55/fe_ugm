@@ -3,7 +3,16 @@ import { useAuthStore } from '../store/authStore';
 import { markDataChanged } from '../utils/dataSync';
 
 const metaEnv = (import.meta as unknown as { env?: Record<string, string> }).env;
-const API_BASE_URL = metaEnv?.VITE_API_URL || '/api/v1';
+export const API_BASE_URL = metaEnv?.VITE_API_URL || '/api/v1';
+
+// Signed disk-storage URLs are intentionally returned as paths (for example
+// /api/v1/storage/objects/...). Resolve those paths against the API origin so
+// uploads also work in local development, where Vite and Go use different ports.
+export const resolveApiUrl = (url: string) => {
+  if (/^https?:\/\//i.test(url)) return url;
+  const apiOrigin = new URL(API_BASE_URL, window.location.origin).origin;
+  return new URL(url, apiOrigin).toString();
+};
 
 const api = axios.create({
   baseURL: API_BASE_URL,

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import api from './api';
+import api, { resolveApiUrl } from './api';
 import {
   APIResponse,
   PaginatedData,
@@ -14,6 +14,8 @@ import {
   Inventory,
   DashboardSummary,
   AuditLog,
+  PawnMedia,
+  PawnMediaType,
 } from '../types';
 
 export const authApi = {
@@ -37,17 +39,14 @@ export const storageApi = {
     return res.data.data;
   },
   uploadToPresignedUrl: async (uploadUrl: string, file: File) => {
-    if (uploadUrl.includes('mock-upload')) {
-      return; // Dev fallback mode (MinIO tidak dikonfigurasi)
-    }
     try {
-      await axios.put(uploadUrl, file, {
+      await axios.put(resolveApiUrl(uploadUrl), file, {
         headers: { 'Content-Type': file.type },
       });
     } catch (e) {
       // Jangan ditelan diam-diam: kalau upload gagal, data dokumen tidak boleh tercatat.
       console.error('Storage upload failed:', e);
-      throw new Error(`Upload file "${file.name}" gagal. Periksa koneksi / server penyimpanan (MinIO) lalu coba lagi.`);
+      throw new Error(`Upload file "${file.name}" gagal. Periksa koneksi atau server penyimpanan lalu coba lagi.`);
     }
   },
 };
@@ -151,6 +150,13 @@ export const pawnApi = {
   markPrinted: async (id: string, paymentId?: string) => {
     const res = await api.post<APIResponse<null>>(`/pawn-transactions/${id}/mark-printed`, paymentId ? { payment_id: paymentId } : {});
     return res.data;
+  },
+  addMedia: async (id: string, mediaType: PawnMediaType, objectKey: string) => {
+    const res = await api.post<APIResponse<PawnMedia>>(`/pawn-transactions/${id}/media`, {
+      media_type: mediaType,
+      object_key: objectKey,
+    });
+    return res.data.data;
   },
   releaseAsset: async (id: string, sbgCode: string, receiverName: string, receiverIDNumber: string, proofKey = '', notes = '') => {
     const res = await api.post<APIResponse<any>>(`/pawn-transactions/${id}/release`, {

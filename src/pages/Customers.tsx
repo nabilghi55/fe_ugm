@@ -59,7 +59,7 @@ export const Customers: React.FC = () => {
     try {
       const uploads: { file: File; type: string; folder: string }[] = [
         ...(ktpFile ? [{ file: ktpFile, type: 'KTP', folder: 'ktp' }] : []),
-        ...(formPhotoFile ? [{ file: formPhotoFile, type: 'SELFIE_WITH_FORM', folder: 'selfie-form' }] : []),
+        ...(formPhotoFile ? [{ file: formPhotoFile, type: 'SELFIE_WITH_FORM', folder: 'documents' }] : []),
       ];
 
       // 1) Upload semua file dulu. Kalau ada yang gagal, berhenti di sini:

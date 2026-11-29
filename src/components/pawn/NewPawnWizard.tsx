@@ -85,6 +85,9 @@ export const NewPawnWizard: React.FC<Props> = ({
   const [progress, setProgress] = useState('');
   const [createdCustomerId, setCreatedCustomerId] = useState('');
   const [createdAssetId, setCreatedAssetId] = useState('');
+  const [uploadedVideoKey, setUploadedVideoKey] = useState('');
+  const [createdPawn, setCreatedPawn] = useState<PawnTransaction | null>(null);
+  const [videoAttached, setVideoAttached] = useState(false);
 
   const category = categories.find((c) => c.id === categoryId);
   const isVehicle = isVehicleCat(category?.name);
@@ -139,7 +142,8 @@ export const NewPawnWizard: React.FC<Props> = ({
     setAssetPhotos([]); setVideoFile(null); setAppliedEstimate('');
     setMarketRef(0); setConditionAdj(0); setAppraiserPrice(0); setAppraiserNotes(''); setPrincipalManual(false);
     setPrincipal(0); setAdminPercent(10); setAdminFee(0); setTenorDays(10);
-    setCreatedCustomerId(''); setCreatedAssetId(''); setProgress('');
+    setCreatedCustomerId(''); setCreatedAssetId(''); setUploadedVideoKey('');
+    setCreatedPawn(null); setVideoAttached(false); setProgress('');
     if (categories[0]) {
       setCategoryId(categories[0].id);
       setupChecklist(categories[0]);
@@ -217,7 +221,7 @@ export const NewPawnWizard: React.FC<Props> = ({
         setProgress('Mengunggah dokumen nasabah...');
         const docs: { type: string; key: string }[] = [];
         if (ktpFile) docs.push({ type: 'KTP', key: await uploadFile(ktpFile, 'ktp') });
-        if (formPhotoFile) docs.push({ type: 'SELFIE_WITH_FORM', key: await uploadFile(formPhotoFile, 'selfie-form') });
+        if (formPhotoFile) docs.push({ type: 'SELFIE_WITH_FORM', key: await uploadFile(formPhotoFile, 'documents') });
         setProgress('Menyimpan nasabah...');
         const cust = await customerApi.create({ nik, full_name: fullName, gender, phone, whatsapp: phone, occupation, address });
         for (const d of docs) await customerApi.addDocument(cust.id, d.type, d.key);
@@ -226,10 +230,11 @@ export const NewPawnWizard: React.FC<Props> = ({
         onCustomerCreated(cust);
       }
 
-      // 2) Barang (+ foto & video)
+      // 2) Barang (+ foto). Video merupakan media transaksi dan dilampirkan
+      // setelah transaksi dibuat agar backend dapat meneruskannya ke Telegram.
       let assetId = createdAssetId;
       if (!assetId) {
-        setProgress('Mengunggah foto & video barang...');
+        setProgress('Mengunggah foto barang...');
         const photos: { object_key: string; image_type: string; is_primary: boolean }[] = [];
         for (let i = 0; i < assetPhotos.length; i++) {
           photos.push({
@@ -237,9 +242,6 @@ export const NewPawnWizard: React.FC<Props> = ({
             image_type: i === 0 ? 'FRONT' : i === 1 ? 'BACK' : 'OTHER',
             is_primary: i === 0,
           });
-        }
-        if (videoFile) {
-          photos.push({ object_key: await uploadFile(videoFile, 'asset-videos'), image_type: 'VIDEO', is_primary: false });
         }
         const worst = inspections.reduce((w, it) => (SEVERITY[it.status] > SEVERITY[w] ? it.status : w), 'GOOD' as string);
         let cleanModel = model.trim();
@@ -263,21 +265,40 @@ export const NewPawnWizard: React.FC<Props> = ({
         setCreatedAssetId(asset.id);
       }
 
+      let videoKey = uploadedVideoKey;
+      if (videoFile && !videoKey) {
+        setProgress('Mengunggah video transaksi...');
+        videoKey = await uploadFile(videoFile, 'pawn-media');
+        setUploadedVideoKey(videoKey);
+      }
+
       // 3) Transaksi gadai (backend membuat penilaian dari barang ini)
-      setProgress('Membuat transaksi gadai...');
-      const pawn = await pawnApi.create({
-        customer_id: custId,
-        asset_id: assetId,
-        appraiser_price: appraiserPrice,
-        market_reference: marketRef || undefined,
-        condition_adjustment_percent: conditionAdj,
-        appraiser_notes: appraiserNotes,
-        principal_amount: principal,
-        interest_rate: 0, // skema klien: tidak ada bunga, biaya per periode = admin 10%
-        interest_amount: 0,
-        administration_fee: adminFee,
-        tenor_days: tenorDays || 10,
-      });
+      let pawn = createdPawn;
+      if (!pawn) {
+        setProgress('Membuat transaksi gadai...');
+        pawn = await pawnApi.create({
+          customer_id: custId,
+          asset_id: assetId,
+          appraiser_price: appraiserPrice,
+          market_reference: marketRef || undefined,
+          condition_adjustment_percent: conditionAdj,
+          appraiser_notes: appraiserNotes,
+          principal_amount: principal,
+          interest_rate: 0, // skema klien: tidak ada bunga, biaya per periode = admin 10%
+          interest_amount: 0,
+          administration_fee: adminFee,
+          tenor_days: tenorDays || 10,
+        });
+        setCreatedPawn(pawn);
+      }
+
+      // Menyimpan transaksi sebelum media aman untuk retry: bila lampiran gagal,
+      // klik Simpan lagi tidak akan membuat transaksi gadai duplikat.
+      if (videoKey && !videoAttached) {
+        setProgress('Melampirkan video ke transaksi...');
+        await pawnApi.addMedia(pawn.id, 'VIDEO', videoKey);
+        setVideoAttached(true);
+      }
 
       const name = custMode === 'existing' ? selectedCustomer?.full_name : fullName;
       onCreated(pawn, `${brand} ${model} atas nama ${name || '-'} sebesar ${formatIDR(principal)}`);
