@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useIsTabActive } from '../layout/TabContext';
 
 interface ModalProps {
   isOpen: boolean;
@@ -17,8 +18,12 @@ export const Modal: React.FC<ModalProps> = ({
   children,
   maxWidth = 'lg',
 }) => {
+  // Popup di tab yang tidak aktif disembunyikan (state tetap tersimpan, muncul lagi saat tab dibuka)
+  const tabActive = useIsTabActive();
+  const visible = isOpen && tabActive;
+
   useEffect(() => {
-    if (isOpen) {
+    if (visible) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -26,9 +31,9 @@ export const Modal: React.FC<ModalProps> = ({
     return () => {
       document.body.style.overflow = '';
     };
-  }, [isOpen]);
+  }, [visible]);
 
-  if (!isOpen) return null;
+  if (!visible) return null;
 
   const maxWidthClasses = {
     sm: 'max-w-sm',

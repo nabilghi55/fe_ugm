@@ -3,26 +3,14 @@ import { ArrowRight, ArrowUpRight, CalendarDays, CircleAlert, PackageCheck, User
 import { Link } from 'react-router-dom';
 import { NativeDonut, NativeTrendChart } from '../components/charts/NativeCharts';
 import { Skeleton } from '../components/ui/Skeleton';
-import { dashboardApi } from '../services/endpoints';
+import { dashboardApi, reportApi, ReportSummary } from '../services/endpoints';
+import { useRefreshOnActivate } from '../utils/dataSync';
+import { useAuthStore } from '../store/authStore';
 import { DashboardSummary } from '../types';
 
-const trendData = [
-  { name: 'Sen', pencairan: 25_000_000, pembayaran: 12_000_000 },
-  { name: 'Sel', pencairan: 32_000_000, pembayaran: 18_000_000 },
-  { name: 'Rab', pencairan: 45_000_000, pembayaran: 28_000_000 },
-  { name: 'Kam', pencairan: 38_000_000, pembayaran: 35_000_000 },
-  { name: 'Jum', pencairan: 52_000_000, pembayaran: 42_000_000 },
-  { name: 'Sab', pencairan: 60_000_000, pembayaran: 48_000_000 },
-  { name: 'Min', pencairan: 20_000_000, pembayaran: 15_000_000 },
-];
-
-const categoryData = [
-  { name: 'Smartphone', value: 45, color: '#126447' },
-  { name: 'Laptop', value: 25, color: '#3b7c6a' },
-  { name: 'Emas', value: 15, color: '#bd8124' },
-  { name: 'Kamera', value: 10, color: '#64748b' },
-  { name: 'Kendaraan', value: 5, color: '#b4533c' },
-];
+const CATEGORY_COLORS = ['#126447', '#3b7c6a', '#bd8124', '#64748b', '#b4533c', '#7c3aed'];
+const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const formatIDR = (value: number) =>
   new Intl.NumberFormat('id-ID', {
@@ -35,13 +23,38 @@ export const Dashboard: React.FC = () => {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const [report, setReport] = useState<ReportSummary | null>(null);
+  const role = useAuthStore((st) => st.user?.role);
+  // Grafik memakai data laporan: hanya role yang boleh melihat laporan (tanpa request yang pasti ditolak)
+  const reportDenied = !['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(role || '');
+
+  const load = () => {
     dashboardApi
       .getSummary()
       .then((data) => setSummary(data))
       .catch((error) => console.error(error))
       .finally(() => setLoading(false));
-  }, []);
+    // Grafik 7 hari terakhir & komposisi agunan dari data asli (hanya untuk role yang boleh melihat laporan)
+    const to = new Date();
+    const from = new Date(to.getTime() - 6 * 86_400_000);
+    if (!reportDenied) {
+      reportApi.summary(isoDate(from), isoDate(to)).then(setReport).catch((e) => console.error(e));
+    }
+  };
+  useEffect(load, []);
+  useRefreshOnActivate(load);
+
+  const trendData = (report?.daily || []).map((d) => ({
+    name: DAY_NAMES[new Date(d.day + 'T00:00:00').getDay()],
+    pencairan: d.disbursed,
+    pembayaran: d.collected,
+  }));
+  const catTotal = (report?.categories || []).reduce((n, c) => n + c.count, 0);
+  const categoryData = (report?.categories || []).map((c, i) => ({
+    name: c.category,
+    value: catTotal ? Math.round((c.count / catTotal) * 100) : 0,
+    color: CATEGORY_COLORS[i % CATEGORY_COLORS.length],
+  }));
 
   const coverageRatio = useMemo(() => {
     if (!summary?.total_loan_outstanding) return 0;
@@ -73,20 +86,9 @@ export const Dashboard: React.FC = () => {
     <div className="animate-fade-in space-y-7">
       <div className="flex flex-col gap-4 border-b border-slate-300 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1.5">
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase tracking-wider border border-emerald-300">
-              Pusat Gadai Terbesar di Kota Padang
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-300">
-              Omzet Rp 1.2 - 1.5 M / Bulan
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 text-[10px] font-semibold border border-teal-200">
-              5 Cabang Padang • 3 Sentra Gudang
-            </span>
-          </div>
-          <h1 className="page-title">Executive Command Center Operasional</h1>
+          <h1 className="page-title">Dashboard Operasional</h1>
           <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-slate-600">
-            Monitoring perputaran likuiditas, posisi agunan, dan mitigasi risiko kredit lintas 5 cabang Kota Padang & 3 gudang penyimpanan.
+            Ringkasan pinjaman berjalan, agunan, dan arus kas dari data transaksi.
           </p>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600">
@@ -119,15 +121,21 @@ export const Dashboard: React.FC = () => {
             <div className="border-b border-white/10 p-5 sm:border-b-0 sm:border-r sm:p-6">
               <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">Nilai Agunan</p>
               <p className="mt-3 text-[15px] font-semibold leading-snug tabular-nums">{formatIDR(summary?.total_asset_market_value || 0)}</p>
-              <p className="mt-2 text-[10px] text-white/45">coverage {coverageRatio}%</p>
+              <p className="mt-2 text-[10px] text-white/45">harga taksiran · {coverageRatio}% dari pinjaman</p>
             </div>
             <div className="border-r border-white/10 p-5 sm:p-6">
-              <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">Pendapatan</p>
-              <p className="mt-3 text-[15px] font-semibold leading-snug tabular-nums">{formatIDR(summary?.interest_income_total || 0)}</p>
-              <p className="mt-2 text-[10px] text-white/45">ujrah ijarah & administrasi</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">Pendapatan Bulan Ini</p>
+              <p className="mt-3 text-[15px] font-semibold leading-snug tabular-nums">{formatIDR(summary?.income_month || 0)}</p>
+              <p className="mt-2 text-[10px] leading-relaxed text-white/45" title="Biaya admin 10% saat pencairan + biaya admin tiap perpanjangan / periode telat">
+                admin awal {formatIDR(summary?.income_admin_awal || 0)}
+                <br />
+                perpanjangan {formatIDR(summary?.income_extensions || 0)}
+                <br />
+                total sejak awal {formatIDR(summary?.income_total || 0)}
+              </p>
             </div>
             <div className="p-5 sm:p-6">
-              <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">Overdue</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">Lewat Jatuh Tempo</p>
               <p className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-[#ffb4a3] tabular-nums">{summary?.overdue_count || 0}</p>
               <Link to="/overdue" className="mt-2 inline-flex items-center gap-1 text-[10px] text-[#ffb4a3] hover:text-white">
                 Tinjau risiko <ArrowRight className="h-3 w-3" />
@@ -138,8 +146,8 @@ export const Dashboard: React.FC = () => {
 
         <div className="grid border-t border-white/10 sm:grid-cols-3">
           {[
-            ['Pencairan Hari Ini', formatIDR(summary?.today_disbursement || 0)],
-            ['Pembayaran Hari Ini', formatIDR(summary?.today_payment || 0)],
+            ['Uang Keluar Hari Ini', `${formatIDR(summary?.today_net_cash_out || 0)} (pokok ${formatIDR(summary?.today_disbursement || 0)})`],
+            ['Uang Masuk Hari Ini', formatIDR(summary?.today_payment || 0)],
             ['Pinjaman Selesai', `${summary?.completed_loans_count || 0} kontrak`],
           ].map(([label, value], index) => (
             <div key={label} className={`flex items-center justify-between px-6 py-4 ${index < 2 ? 'border-b border-white/10 sm:border-b-0 sm:border-r' : ''}`}>
@@ -158,34 +166,41 @@ export const Dashboard: React.FC = () => {
               <p className="mt-1 text-[11px] text-slate-500">Pencairan dibanding pembayaran masuk</p>
             </div>
             <div className="flex gap-4 text-[10px] font-medium text-slate-600">
-              <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-[#17261f]" />Pencairan</span>
-              <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-[#2f8a67]" />Pembayaran</span>
+              <span className="flex items-center gap-1.5"><span className="h-1 w-5 rounded-full bg-[#ea580c]" />Pencairan</span>
+              <span className="flex items-center gap-1.5"><span className="h-1 w-5 rounded-full bg-[#059669]" />Pembayaran</span>
             </div>
           </div>
 
           <div className="h-[330px] px-2 pb-4 pt-6 sm:px-5">
+            {reportDenied ? (
+              <p className="pt-20 text-center text-xs text-slate-400">Grafik arus kas hanya untuk Admin / Manager.</p>
+            ) : trendData.length === 0 ? (
+              <p className="pt-20 text-center text-xs text-slate-400">Memuat grafik...</p>
+            ) : (
             <NativeTrendChart
               labels={trendData.map((item) => item.name)}
               series={[
-                { name: 'Pencairan', values: trendData.map((item) => item.pencairan), color: '#17261f', fill: '#e3e9e4' },
-                { name: 'Pembayaran', values: trendData.map((item) => item.pembayaran), color: '#2f8a67', fill: '#dceee6' },
+                { name: 'Pencairan', values: trendData.map((item) => item.pencairan), color: '#ea580c', fill: '#fdba74' },
+                { name: 'Pembayaran', values: trendData.map((item) => item.pembayaran), color: '#059669', fill: '#6ee7b7' },
               ]}
               formatValue={formatIDR}
               ariaLabel="Grafik pencairan dan pembayaran selama tujuh hari"
             />
+            )}
           </div>
         </section>
 
         <section className="rounded-[10px] border border-slate-200 bg-white" aria-labelledby="category-title">
           <div className="border-b border-slate-200 px-5 py-4 sm:px-6">
             <h2 id="category-title" className="text-[14px] font-semibold text-slate-950">Komposisi agunan</h2>
-            <p className="mt-1 text-[11px] text-slate-500">Sebaran barang yang tersimpan</p>
+            <p className="mt-1 text-[11px] text-slate-500">Sebaran barang pada gadai aktif</p>
           </div>
           <div className="grid items-center gap-3 p-5 sm:grid-cols-[150px_1fr] xl:grid-cols-1 2xl:grid-cols-[150px_1fr]">
             <div className="mx-auto">
-              <NativeDonut items={categoryData} value={summary?.stored_assets_count || 0} label="unit" />
+              <NativeDonut items={categoryData} value={catTotal} label="gadai aktif" />
             </div>
             <div className="space-y-2.5">
+              {categoryData.length === 0 && <p className="text-[11px] text-slate-400">{reportDenied ? 'Hanya untuk Admin / Manager.' : 'Belum ada gadai aktif.'}</p>}
               {categoryData.map((category) => (
                 <div key={category.name} className="flex items-center justify-between gap-3 text-[11px]">
                   <span className="flex items-center gap-2 text-slate-600">

@@ -1,23 +1,45 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Printer, MessageCircle, Share2, Check, Copy, ArrowRight, ShieldCheck, Scissors } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { QRCodeView } from './QRCodeView';
 import { PawnTransaction } from '../../types';
 import { getAssetDisplayName } from '../../utils/formatters';
+import { printElementById } from '../../utils/printReceipt';
 
 interface UGMReceiptModalProps {
   isOpen: boolean;
   onClose: () => void;
   pawn: PawnTransaction | null;
+  /** Langsung buka dialog print saat modal muncul (dipakai setelah pencairan) */
+  autoPrint?: boolean;
+  /** Dipanggil setiap kali tombol cetak ditekan (untuk menandai nota sudah dicetak) */
+  onPrinted?: () => void;
 }
 
 export const UGMReceiptModal: React.FC<UGMReceiptModalProps> = ({
   isOpen,
   onClose,
   pawn,
+  autoPrint,
+  onPrinted,
 }) => {
   const [copiedWA, setCopiedWA] = useState(false);
   const [printFormat, setPrintFormat] = useState<'THERMAL_80MM' | 'TWO_PLY'>('THERMAL_80MM');
+  const autoPrintedFor = useRef<string | null>(null);
+
+  // Cetak otomatis sekali per transaksi saat modal dibuka dengan autoPrint
+  useEffect(() => {
+    if (!isOpen) {
+      autoPrintedFor.current = null;
+      return;
+    }
+    if (autoPrint && pawn && autoPrintedFor.current !== pawn.id) {
+      autoPrintedFor.current = pawn.id;
+      const t = setTimeout(() => handlePrint(), 500);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, autoPrint, pawn?.id]);
 
   if (!pawn) return null;
 
@@ -54,10 +76,10 @@ export const UGMReceiptModal: React.FC<UGMReceiptModalProps> = ({
 
   // Template Pesan WhatsApp Resmi UGM
   const generateWAMessage = () => {
-    return `*SURAT BUKTI GADAI ELEKTRONIK (SBG) - UNIT GADAI MANDIRI (UGM)*
+    return `*SURAT BUKTI GADAI ELEKTRONIK (SBG) - USAHA GADAI MANDIRI (UGM)*
 ------------------------------------------------
 Yth. Bpk/Ibu *${customerName}*,
-Terima kasih telah bertransaksi di *Unit Gadai Mandiri (UGM)*. Berikut kami sampaikan tanda bukti nota transaksi gadai Anda:
+Terima kasih telah bertransaksi di *Usaha Gadai Mandiri (UGM)*. Berikut kami sampaikan tanda bukti nota transaksi gadai Anda:
 
 📌 *DATA TRANSAKSI:*
 • No. Registrasi SBG: *${sbgNumber}*
@@ -77,12 +99,12 @@ ${licensePlate ? `• *NOMOR PLAT KENDARAAN:* *${licensePlate}*\n` : ''}• No. 
 • *Pencairan Bersih Diterima:* *${formatIDR(netDisbursement)}*
 
 ⚠️ *KETENTUAN PENEBUSAN & PERPANJANGAN:*
-1. Pembayaran lewat 10 hari wajib diperpanjang dengan biaya administrasi 10% dari pinjaman pokok.
+1. Masa gadai 10 hari. Perpanjangan +10 hari dikenakan biaya admin 10% dari pinjaman pokok, maksimal 3x.
 2. Pengambilan agunan wajib menunjukkan KTP asli dan bukti fisik nota ini.
 3. Hubungi CS Cabang: ${branchPhone}
 
 Simpan pesan ini sebagai bukti sah Anda.
-_Unit Gadai Mandiri - Solusi Aman, Terpercaya, & Berkah._`;
+_Usaha Gadai Mandiri - Solusi Aman, Terpercaya, & Berkah._`;
   };
 
   const handleSendWA = () => {
@@ -104,93 +126,9 @@ _Unit Gadai Mandiri - Solusi Aman, Terpercaya, & Berkah._`;
   };
 
   const handlePrint = () => {
-    const targetId = printFormat === 'THERMAL_80MM' ? 'printable-thermal-receipt' : 'printable-ugm-receipt';
-    const element = document.getElementById(targetId);
-    if (!element) {
-      window.print();
-      return;
-    }
-
-    // Create a clean, isolated hidden iframe to completely bypass modal overflow & backdrop
-    const iframe = document.createElement('iframe');
-    iframe.id = 'ugm-receipt-print-frame';
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentWindow?.document;
-    if (!doc) {
-      window.print();
-      return;
-    }
-
-    // Collect all loaded CSS links and style elements
-    let stylesHtml = '';
-    document.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => {
-      stylesHtml += node.outerHTML;
-    });
-
     const isThermal = printFormat === 'THERMAL_80MM';
-
-    doc.open();
-    doc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Nota UGM - ${sbgNumber}</title>
-          ${stylesHtml}
-          <style>
-            @page {
-              size: ${isThermal ? '80mm auto' : 'auto'};
-              margin: ${isThermal ? '0mm' : '6mm'};
-            }
-            * {
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-              box-sizing: border-box !important;
-            }
-            html, body {
-              margin: 0 !important;
-              padding: ${isThermal ? '2mm 3mm' : '8px'} !important;
-              background: #ffffff !important;
-              color: #000000 !important;
-              width: ${isThermal ? '76mm' : '100%'} !important;
-              max-width: ${isThermal ? '76mm' : '100%'} !important;
-              overflow: visible !important;
-            }
-            #${targetId} {
-              width: 100% !important;
-              max-width: 100% !important;
-              margin: 0 auto !important;
-              box-shadow: none !important;
-              border-color: #000000 !important;
-              display: block !important;
-              visibility: visible !important;
-            }
-          </style>
-        </head>
-        <body>
-          <div id="${targetId}">
-            ${element.innerHTML}
-          </div>
-        </body>
-      </html>
-    `);
-    doc.close();
-
-    setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      setTimeout(() => {
-        if (document.body.contains(iframe)) {
-          document.body.removeChild(iframe);
-        }
-      }, 2000);
-    }, 300);
+    printElementById(isThermal ? 'printable-thermal-receipt' : 'printable-ugm-receipt', `Nota UGM - ${sbgNumber}`, isThermal);
+    onPrinted?.();
   };
 
   return (
@@ -265,7 +203,7 @@ _Unit Gadai Mandiri - Solusi Aman, Terpercaya, & Berkah._`;
             >
               {/* Kop UGM */}
               <div className="text-center space-y-0.5 border-b border-dashed border-black pb-2">
-                <h3 className="text-sm font-black tracking-wider uppercase">UNIT GADAI MANDIRI</h3>
+                <h3 className="text-sm font-black tracking-wider uppercase">USAHA GADAI MANDIRI</h3>
                 <p className="text-[10px] font-bold text-emerald-800">SYARIAH PADANG (BEBAS RIBA)</p>
                 <p className="text-[9px] text-slate-700">{branchName}</p>
                 <p className="text-[9px] text-slate-700">{branchAddress}</p>
@@ -354,14 +292,14 @@ _Unit Gadai Mandiri - Solusi Aman, Terpercaya, & Berkah._`;
               <div className="text-[8.5px] leading-tight text-slate-800 space-y-0.5 border-b border-dashed border-black pb-2">
                 <p className="font-bold">KETENTUAN SIKLUS & PENGAMBILAN:</p>
                 <p>1. Masa gadai berlaku 10 HARI sejak tanggal akad.</p>
-                <p>2. Perpanjangan lewat 10 hari wajib membayar biaya admin 10% dari pinjaman pokok.</p>
+                <p>2. Perpanjangan +10 hari: biaya admin 10% pinjaman pokok, maksimal 3x (40 hari).</p>
                 <p>3. Penebusan agunan wajib membawa struk asli ini & KTP asli nasabah.</p>
               </div>
 
               {/* QR Code */}
               <div className="flex flex-col items-center justify-center py-1">
                 <QRCodeView value={sbgNumber} size={75} label={sbgNumber} />
-                <p className="text-[8px] text-slate-500 mt-0.5">Scan Verifikasi Keaslian SBG</p>
+                <p className="text-[8px] text-slate-500 mt-0.5">Scan untuk membuka transaksi</p>
               </div>
 
               {/* Tanda Tangan Kasir & Nasabah */}
@@ -378,7 +316,7 @@ _Unit Gadai Mandiri - Solusi Aman, Terpercaya, & Berkah._`;
 
               <div className="text-center pt-2 text-[8px] text-slate-500 border-t border-dashed border-black">
                 <p>*** SIMPAN NOTA INI DENGAN BAIK ***</p>
-                <p>Unit Gadai Mandiri Syariah · Berkah Amanah</p>
+                <p>Usaha Gadai Mandiri Syariah · Berkah Amanah</p>
               </div>
             </div>
           </div>
@@ -398,7 +336,7 @@ _Unit Gadai Mandiri - Solusi Aman, Terpercaya, & Berkah._`;
                   </span>
                   <span className="text-[11px] font-bold text-emerald-700">AKAD RAHN SYARIAH (10 HARI)</span>
                 </div>
-                <h2 className="text-base font-black text-slate-900 mt-1 tracking-tight">UNIT GADAI MANDIRI (UGM)</h2>
+                <h2 className="text-base font-black text-slate-900 mt-1 tracking-tight">USAHA GADAI MANDIRI (UGM)</h2>
                 <p className="text-[11px] text-slate-600">
                   {branchName} · {branchAddress} · Telp: {branchPhone}
                 </p>
@@ -521,7 +459,7 @@ _Unit Gadai Mandiri - Solusi Aman, Terpercaya, & Berkah._`;
                   </span>
                   <span className="text-[11px] font-bold text-slate-700">TANDA BUKTI HAK AMBIL AGUNAN</span>
                 </div>
-                <h2 className="text-base font-black text-slate-900 mt-1 tracking-tight">UNIT GADAI MANDIRI (UGM)</h2>
+                <h2 className="text-base font-black text-slate-900 mt-1 tracking-tight">USAHA GADAI MANDIRI (UGM)</h2>
                 <p className="text-[11px] text-slate-600">
                   {branchName} · {branchAddress} · CS: {branchPhone}
                 </p>
@@ -575,7 +513,7 @@ _Unit Gadai Mandiri - Solusi Aman, Terpercaya, & Berkah._`;
             <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[10px] text-amber-900 leading-relaxed space-y-0.5">
               <p className="font-bold text-slate-900">PERHATIAN PENGAMBILAN & PERPANJANGAN:</p>
               <p>1. Lembar bukti fisik ini adalah tanda bukti hak milik & hak pengambilan agunan yang sah.</p>
-              <p>2. Pembayaran lewat 10 hari wajib masuk ke perpanjangan dan dikenakan biaya admin 10%.</p>
+              <p>2. Perpanjangan +10 hari dikenakan biaya admin 10% pinjaman pokok, maksimal 3x perpanjangan.</p>
               <p>3. Penebusan agunan wajib membawa lembar bukti ini beserta KTP asli yang masih berlaku.</p>
             </div>
 

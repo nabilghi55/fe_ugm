@@ -1,10 +1,53 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Save, ShieldCheck } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { PrinterSettingsModal } from '../components/common/PrinterSettingsModal';
+import { settingsApi } from '../services/endpoints';
+import { useAlert } from '../context/AlertContext';
 
 export const Settings: React.FC = () => {
   const [isPrinterModalOpen, setIsPrinterModalOpen] = useState(false);
+  const { showSuccess, showError } = useAlert();
+  const [ltv, setLtv] = useState<number>(70);
+  const [savedLtv, setSavedLtv] = useState<number>(70);
+  const [saving, setSaving] = useState(false);
+  const [grace, setGrace] = useState<number>(0);
+  const [savedGrace, setSavedGrace] = useState<number>(0);
+
+  useEffect(() => {
+    settingsApi.get().then((st) => {
+      setLtv(st.ltv_percent);
+      setSavedLtv(st.ltv_percent);
+      setGrace(st.grace_days ?? 0);
+      setSavedGrace(st.grace_days ?? 0);
+    }).catch(console.error);
+  }, []);
+
+  const saveGrace = async () => {
+    setSaving(true);
+    try {
+      const st = await settingsApi.updateGrace(grace);
+      setSavedGrace(st.grace_days);
+      showSuccess(st.grace_days ? `Masa tenggang ${st.grace_days} hari setelah jatuh tempo.` : 'Tanpa masa tenggang: telat 1 hari langsung masuk periode berikutnya.', 'Masa Tenggang Disimpan');
+    } catch (err: any) {
+      showError(err.response?.data?.message || err.message, 'Gagal Menyimpan');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveLtv = async () => {
+    setSaving(true);
+    try {
+      const st = await settingsApi.updateLtv(ltv);
+      setSavedLtv(st.ltv_percent);
+      showSuccess(`LTV sekarang ${st.ltv_percent}% untuk semua barang.`, 'LTV Disimpan');
+    } catch (err: any) {
+      showError(err.response?.data?.message || err.message, 'Gagal Menyimpan LTV');
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <div className="space-y-6 animate-fade-in font-sans">
       <div>
@@ -13,7 +56,7 @@ export const Settings: React.FC = () => {
             Sistem Gadai Syariah (Bebas Bunga / Riba)
           </span>
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Pengaturan Sistem Syariah, Tarif Ijarah & LTV</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Pengaturan LTV & Biaya Pinjaman</h1>
         <p className="text-xs text-slate-500">Konfigurasi operasional berlandaskan Akad Rahn & Ijarah: Biaya Pemeliharaan Barang (Ujrah) dan Biaya Administrasi Riil.</p>
       </div>
 
@@ -29,60 +72,77 @@ export const Settings: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* LTV Settings */}
+        {/* LTV seragam (tersimpan di server) */}
         <Card className="space-y-4 bg-white border border-slate-200 shadow-sm">
-          <h3 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">Konfigurasi Batas Pembiayaan (LTV) Kategori</h3>
+          <h3 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">Batas Pembiayaan (LTV)</h3>
           <div className="space-y-3 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-700 font-medium">Smartphone (Elektronik)</span>
-              <div className="flex items-center space-x-1">
-                <input type="number" defaultValue={70} className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-right text-emerald-700 font-bold" />
-                <span className="text-slate-500">%</span>
+            <p className="text-slate-600">
+              Satu angka LTV untuk semua jenis barang. Plafon pinjaman = <strong>harga taksiran penaksir × LTV</strong>. Perubahan langsung berlaku untuk
+              Gadai Baru berikutnya (transaksi lama tidak berubah).
+            </p>
+            <div className="flex items-end gap-3">
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700 block">LTV (%)</label>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={ltv}
+                    onChange={(e) => setLtv(Number(e.target.value))}
+                    className="w-24 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right text-base font-bold text-emerald-700 focus:outline-none focus:border-emerald-500"
+                  />
+                  <span className="text-slate-500 text-sm">%</span>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={saveLtv}
+                disabled={saving || ltv === savedLtv || !(ltv > 0 && ltv <= 100)}
+                className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white px-4 py-2 rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Save className="w-4 h-4" /> {saving ? 'Menyimpan...' : 'Simpan LTV'}
+              </button>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-700 font-medium">Laptop & PC</span>
-              <div className="flex items-center space-x-1">
-                <input type="number" defaultValue={65} className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-right text-emerald-700 font-bold" />
-                <span className="text-slate-500">%</span>
-              </div>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-700 font-medium">Kamera & Lensa</span>
-              <div className="flex items-center space-x-1">
-                <input type="number" defaultValue={60} className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-right text-emerald-700 font-bold" />
-                <span className="text-slate-500">%</span>
-              </div>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-700 font-medium">Emas & Logam Mulia</span>
-              <div className="flex items-center space-x-1">
-                <input type="number" defaultValue={85} className="w-16 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-right text-emerald-700 font-bold" />
-                <span className="text-slate-500">%</span>
-              </div>
-            </div>
+            <p className="text-[11px] text-slate-500">
+              Contoh: taksiran Rp 10.000.000 × {ltv || 0}% = plafon{' '}
+              <strong>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(100000 * (ltv || 0))}</strong>
+            </p>
           </div>
         </Card>
 
-        {/* Syariah Ijarah & Admin Fee Settings */}
+        {/* Aturan biaya (ditetapkan klien) */}
         <Card className="space-y-4 bg-white border border-slate-200 shadow-sm">
-          <h3 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">Tarif Jasa Titip (Ijarah) & Biaya Administrasi</h3>
-          <div className="space-y-3 text-xs">
-            <div>
-              <label className="text-slate-600 font-medium block mb-1">Tarif Ujrah / Biaya Pemeliharaan Barang (% / 30 Hari)</label>
-              <input type="number" step="0.1" defaultValue={1.5} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-bold focus:outline-none focus:border-emerald-500" />
-              <p className="mt-1 text-[10px] text-slate-400">Biaya riil sewa loker brankas & asuransi penyimpanan, bukan bunga.</p>
+          <h3 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">Aturan Biaya Pinjaman</h3>
+          <div className="space-y-2 text-xs">
+            {[
+              ['Periode awal', '10 hari, biaya admin 10% pokok (dipotong saat pencairan)'],
+              ['Perpanjangan', '+10 hari per perpanjangan, biaya admin 10% pokok'],
+              ['Batas perpanjangan', 'Maksimal 3x (total masa gadai 40 hari)'],
+              ['Pelunasan', 'Sisa pokok (+10% per periode jika sudah lewat jatuh tempo)'],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                <span className="text-slate-600">{k}</span>
+                <span className="font-semibold text-slate-900 text-right">{v}</span>
+              </div>
+            ))}
+            <div className="mt-2 rounded-xl border border-slate-200 p-3 space-y-2">
+              <label className="font-semibold text-slate-700 block">Masa tenggang setelah jatuh tempo</label>
+              <p className="text-[11px] text-slate-500">
+                Kelonggaran sebelum nasabah yang telat dihitung masuk periode berikutnya (+10% admin). 0 = telat 1 hari langsung masuk periode berikutnya.
+                Berlaku juga untuk batas tandai lelang.
+              </p>
+              <div className="flex items-center gap-2">
+                <input type="number" min={0} max={30} value={grace} onChange={(e) => setGrace(Math.max(0, Math.min(30, Number(e.target.value))))}
+                  className="w-20 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right font-bold text-slate-900 focus:outline-none focus:border-emerald-500" />
+                <span className="text-slate-500">hari</span>
+                <button type="button" onClick={saveGrace} disabled={saving || grace === savedGrace}
+                  className="ml-auto bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white px-4 py-2 rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer">
+                  <Save className="w-4 h-4" /> Simpan
+                </button>
+              </div>
             </div>
-            <div>
-              <label className="text-slate-600 font-medium block mb-1">Biaya Administrasi Akad Riil (IDR)</label>
-              <input type="number" defaultValue={25000} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-bold focus:outline-none focus:border-emerald-500" />
-              <p className="mt-1 text-[10px] text-slate-400">Biaya pencetakan SBG Kertas Pink & registrasi data nasabah.</p>
-            </div>
-            <div>
-              <label className="text-slate-600 font-medium block mb-1">Ganti Rugi Operasional Keterlambatan / Ta'widh (% / Hari)</label>
-              <input type="number" step="0.1" defaultValue={0.2} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 font-bold focus:outline-none focus:border-emerald-500" />
-              <p className="mt-1 text-[10px] text-slate-400">Pengganti biaya penagihan riil, bukan pendapatan ribawi.</p>
-            </div>
+            <p className="text-[11px] text-slate-400">Aturan biaya ini ditetapkan pemilik usaha dan berlaku untuk semua transaksi.</p>
           </div>
         </Card>
 
@@ -90,7 +150,7 @@ export const Settings: React.FC = () => {
         <Card className="space-y-4 bg-white border border-slate-200 shadow-sm md:col-span-2">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2">
             <div>
-              <h3 className="text-sm font-semibold text-slate-800">Setting Printer & Format Kertas UGM (Unit Gadai Mandiri)</h3>
+              <h3 className="text-sm font-semibold text-slate-800">Setting Printer & Format Kertas UGM (Usaha Gadai Mandiri)</h3>
               <p className="text-[11px] text-slate-500">Pilihan format kertas kasir (NCR 2-Rangkap, Thermal 80mm/58mm, A5) dan panduan printer rekomendasi</p>
             </div>
             <button
@@ -125,17 +185,6 @@ export const Settings: React.FC = () => {
             </div>
           </div>
         </Card>
-      </div>
-
-      <div className="flex justify-end pt-2">
-        <button
-          type="button"
-          onClick={() => setIsPrinterModalOpen(true)}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl text-xs font-semibold flex items-center space-x-2 cursor-pointer shadow-sm transition-colors"
-        >
-          <Save className="w-4 h-4" />
-          <span>Simpan Konfigurasi Operasional</span>
-        </button>
       </div>
 
       <PrinterSettingsModal

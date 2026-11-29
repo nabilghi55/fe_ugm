@@ -7,6 +7,7 @@ import { QRCodeView } from '../components/common/QRCodeView';
 import { inventoryApi } from '../services/endpoints';
 import { Inventory as InventoryType } from '../types';
 import { useAlert } from '../context/AlertContext';
+import { useRefreshOnActivate } from '../utils/dataSync';
 import { getAssetDisplayName } from '../utils/formatters';
 
 const getWarehouseHub = (warehouse: string) => {
@@ -38,13 +39,15 @@ export const Inventory: React.FC = () => {
   const [scanLoading, setScanLoading] = useState(false);
   const { showError } = useAlert();
 
-  useEffect(() => {
+  const load = () => {
     inventoryApi
-      .list()
+      .list(1, 5000)
       .then((res) => setItems(res.data))
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
-  }, []);
+  };
+  useEffect(load, []);
+  useRefreshOnActivate(load);
 
   const warehouses = useMemo(() => {
     const names = Array.from(new Set(items.map((item) => getWarehouseHub(item.warehouse))));

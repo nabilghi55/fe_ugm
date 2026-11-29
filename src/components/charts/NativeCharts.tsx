@@ -28,7 +28,20 @@ export const NativeTrendChart: React.FC<NativeTrendChartProps> = ({
   const plotWidth = width - plot.left - plot.right;
   const plotHeight = height - plot.top - plot.bottom;
   const rawMax = Math.max(...series.flatMap((item) => item.values), 1);
-  const maxValue = Math.ceil((rawMax * 1.08) / 5_000_000) * 5_000_000;
+  // Skala "rapi" (1, 2, 2.5, 5 x 10^n) supaya label sumbu tidak membulat aneh
+  const niceMax = (v: number) => {
+    const target = v * 1.15;
+    const mag = Math.pow(10, Math.floor(Math.log10(target)));
+    const step = [1, 2, 2.5, 5, 10].find((m) => m * mag >= target) || 10;
+    return step * mag;
+  };
+  const maxValue = niceMax(rawMax);
+  const fmtTick = (v: number) => {
+    const jt = v / 1_000_000;
+    return `${jt.toLocaleString('id-ID', { maximumFractionDigits: 1 })}${tickSuffix}`; // 12,5 jt (bukan dibulatkan jadi 13)
+  };
+  const fmtShort = (v: number) =>
+    v >= 1_000_000 ? `${(v / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt` : `${Math.round(v / 1000)} rb`;
   const baseline = plot.top + plotHeight;
   const x = (index: number) => plot.left + (index / Math.max(labels.length - 1, 1)) * plotWidth;
   const y = (value: number) => plot.top + (1 - value / maxValue) * plotHeight;
@@ -48,31 +61,59 @@ export const NativeTrendChart: React.FC<NativeTrendChartProps> = ({
           <g key={ratio}>
             <line x1={plot.left} x2={width - plot.right} y1={tickY} y2={tickY} stroke="#e7e9e5" vectorEffect="non-scaling-stroke" />
             <text x={plot.left - 10} y={tickY + 4} textAnchor="end" fill="#7a847e" fontSize="10">
-              {Math.round(value / 1_000_000)}{tickSuffix}
+              {fmtTick(value)}
             </text>
           </g>
         );
       })}
 
+      {/* Urutan gambar: area semua seri -> garis & titik -> label (supaya label tidak tertutup area) */}
+      {series.map((item) => {
+        if (!item.fill) return null;
+        const points = item.values.map((value, index) => [x(index), y(value)] as const);
+        const linePath = points.map(([pointX, pointY], index) => `${index === 0 ? 'M' : 'L'} ${pointX} ${pointY}`).join(' ');
+        const areaPath = `${linePath} L ${points[points.length - 1][0]} ${baseline} L ${points[0][0]} ${baseline} Z`;
+        return <path key={`area-${item.name}`} d={areaPath} fill={item.fill} opacity="0.35" />;
+      })}
+
       {series.map((item) => {
         const points = item.values.map((value, index) => [x(index), y(value)] as const);
         const linePath = points.map(([pointX, pointY], index) => `${index === 0 ? 'M' : 'L'} ${pointX} ${pointY}`).join(' ');
-        const areaPath = item.fill
-          ? `${linePath} L ${points[points.length - 1][0]} ${baseline} L ${points[0][0]} ${baseline} Z`
-          : '';
-
         return (
-          <g key={item.name}>
-            {areaPath && <path d={areaPath} fill={item.fill} opacity="0.72" />}
-            <path d={linePath} fill="none" stroke={item.color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          <g key={`line-${item.name}`}>
+            <path d={linePath} fill="none" stroke={item.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             {points.map(([pointX, pointY], index) => (
-              <circle key={`${item.name}-${labels[index]}`} cx={pointX} cy={pointY} r="3" fill={item.color}>
+              <circle key={`${item.name}-${labels[index]}`} cx={pointX} cy={pointY} r={item.values[index] > 0 ? 5 : 3} fill={item.values[index] > 0 ? item.color : '#ffffff'} stroke={item.color} strokeWidth="2">
                 <title>{`${item.name}, ${labels[index]}: ${formatValue(item.values[index])}`}</title>
               </circle>
             ))}
           </g>
         );
       })}
+
+      {series.map((item, seriesIndex) =>
+        item.values.map((value, index) => {
+          if (value <= 0) return null;
+          // Nilai terbesar di hari itu: label di atas titik; lainnya di bawah (agar tidak bertumpuk)
+          const isTop = value >= Math.max(...series.map((sr) => sr.values[index] ?? 0)) && (seriesIndex === 0 || value > (series[0].values[index] ?? 0));
+          return (
+            <text
+              key={`label-${item.name}-${index}`}
+              x={x(index)}
+              y={isTop ? y(value) - 11 : y(value) + 18}
+              textAnchor="middle"
+              fontSize="10"
+              fontWeight="700"
+              fill={item.color}
+              stroke="#ffffff"
+              strokeWidth="3"
+              paintOrder="stroke"
+            >
+              {fmtShort(value)}
+            </text>
+          );
+        })
+      )}
 
       {labels.map((label, index) => (
         <text key={label} x={x(index)} y={height - 10} textAnchor="middle" fill="#6b756f" fontSize="10">

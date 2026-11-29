@@ -1,36 +1,47 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { UserPlus, Search, ArrowRight } from 'lucide-react';
+import { NewCustomerFields, NewCustomerData, EMPTY_CUSTOMER, useNikDuplicate, validateNewCustomer } from '../components/customer/NewCustomerFields';
+import { RiskBadge } from '../components/common/RiskBadge';
 import { Card } from '../components/ui/Card';
 import { Modal } from '../components/ui/Modal';
 import { Badge } from '../components/ui/Badge';
 import { customerApi, storageApi } from '../services/endpoints';
 import { Customer } from '../types';
+import { useRefreshOnActivate } from '../utils/dataSync';
+import { Pager, usePaged } from '../components/ui/Pager';
 import { useAlert } from '../context/AlertContext';
 
 export const Customers: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const { showSuccess, showError } = useAlert();
+  const { showSuccess, showError, showWarning } = useAlert();
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Form State
-  const [nik, setNik] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [gender, setGender] = useState('MALE');
-  const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
-  const [occupation, setOccupation] = useState('');
-  const [ktpFile, setKtpFile] = useState<File | null>(null);
+  // Form State (komponen & aturan yang sama dengan Gadai Baru)
+  const [form, setForm] = useState<NewCustomerData>(EMPTY_CUSTOMER);
   const [submitting, setSubmitting] = useState(false);
+  const nikMatch = useNikDuplicate(form.nik, isModalOpen);
+  const formError = validateNewCustomer(form, nikMatch);
+  const resetForm = () => setForm(EMPTY_CUSTOMER);
+  const { nik, fullName, gender, phone, address, occupation, ktpFile, formPhotoFile } = form;
 
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Pencarian dari kolom cari di header (/customers?search=...)
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get('search');
+    if (q !== null) setSearch(q);
+  }, [location.search]);
+
+  const pagedCustomers = usePaged(customers, 50);
 
   const fetchCustomers = () => {
     setLoading(true);
     customerApi
-      .list(search)
+      .list(search, 1, 5000)
       .then((res) => setCustomers(res.data))
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
@@ -39,29 +50,59 @@ export const Customers: React.FC = () => {
   useEffect(() => {
     fetchCustomers();
   }, [search]);
+  useRefreshOnActivate(fetchCustomers);
 
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (formError) return;
     setSubmitting(true);
     try {
+      const uploads: { file: File; type: string; folder: string }[] = [
+        ...(ktpFile ? [{ file: ktpFile, type: 'KTP', folder: 'ktp' }] : []),
+        ...(formPhotoFile ? [{ file: formPhotoFile, type: 'SELFIE_WITH_FORM', folder: 'selfie-form' }] : []),
+      ];
+
+      // 1) Upload semua file dulu. Kalau ada yang gagal, berhenti di sini:
+      //    nasabah belum dibuat, jadi petugas cukup klik Simpan lagi (tidak ada NIK dobel).
+      const uploaded: { type: string; objectKey: string }[] = [];
+      for (const u of uploads) {
+        const presigned = await storageApi.getPresignedUpload(u.file.name, u.file.type, u.folder);
+        await storageApi.uploadToPresignedUrl(presigned.upload_url, u.file);
+        uploaded.push({ type: u.type, objectKey: presigned.object_key });
+      }
+
+      // 2) Simpan nasabah
       const cust = await customerApi.create({
         nik,
         full_name: fullName,
         gender,
         phone,
+        whatsapp: phone,
         address,
         occupation,
       });
 
-      if (ktpFile && cust?.id) {
-        const presigned = await storageApi.getPresignedUpload(ktpFile.name, ktpFile.type, 'ktp');
-        await storageApi.uploadToPresignedUrl(presigned.upload_url, ktpFile);
-        await customerApi.addDocument(cust.id, 'KTP', presigned.object_key);
+      // 3) Catat dokumen ke nasabah
+      const failedDocs: string[] = [];
+      for (const u of uploaded) {
+        try {
+          await customerApi.addDocument(cust.id, u.type, u.objectKey);
+        } catch {
+          failedDocs.push(u.type);
+        }
       }
 
       setIsModalOpen(false);
-      showSuccess(`Nasabah baru atas nama ${fullName} berhasil didaftarkan!`, 'Nasabah Didaftarkan');
+      resetForm();
       fetchCustomers();
+      if (failedDocs.length > 0) {
+        showWarning(
+          `Nasabah ${fullName} tersimpan, tetapi ${failedDocs.length} dokumen gagal dicatat (${failedDocs.join(', ')}).`,
+          'Sebagian Dokumen Gagal'
+        );
+      } else {
+        showSuccess(`Nasabah baru atas nama ${fullName} berhasil didaftarkan!`, 'Nasabah Didaftarkan');
+      }
     } catch (err: any) {
       showError(err.response?.data?.message || err.message, 'Gagal Menambah Nasabah');
     } finally {
@@ -102,63 +143,56 @@ export const Customers: React.FC = () => {
           HUKUM
         </div>
         <div className="space-y-0.5">
-          <p className="font-semibold text-amber-950">Prosedur Mitigasi Risiko Hukum & Blacklist Nasabah</p>
+          <p className="font-semibold text-amber-950">Status Risiko & Blacklist Nasabah</p>
           <p className="text-amber-800/90 leading-relaxed text-[11px]">
-            Sistem otomatis mengecek riwayat gadai bermasalah, sengketa kepemilikan barang, dan status default/macet. Nasabah dengan status <strong>BLACKLIST</strong> diblokir dari pengajuan gadai baru untuk mencegah peredaran barang curian dan risiko kerugian kantor.
+            Nasabah berstatus <strong>BLACKLIST</strong> otomatis diblokir dari pengajuan gadai baru (mis. barang curian, sengketa kepemilikan, macet berulang). Status <strong>PERINGATAN</strong> tetap boleh gadai namun petugas akan diberi peringatan. Status diatur Admin / Manager di halaman Detail Nasabah.
           </p>
         </div>
       </div>
 
       <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-700">
-            <thead className="bg-slate-50 text-slate-500 font-semibold uppercase tracking-wider border-b border-slate-200">
+          <table className="data-table min-w-[900px]">
+            <colgroup>
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '22%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '11%' }} />
+            </colgroup>
+            <thead>
               <tr>
-                <th className="px-6 py-3.5">Kode / NIK</th>
-                <th className="px-6 py-3.5">Nama Lengkap</th>
-                <th className="px-6 py-3.5">No HP / WhatsApp</th>
-                <th className="px-6 py-3.5">Status Profil & Risiko</th>
-                <th className="px-6 py-3.5">Status Dokumen</th>
-                <th className="px-6 py-3.5 text-right">Aksi</th>
+                <th>Kode / NIK</th>
+                <th>Nama Lengkap</th>
+                <th>No HP / WA</th>
+                <th>Status Profil</th>
+                <th>Dokumen</th>
+                <th className="text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {customers.map((c, idx) => {
-                // Simulate risk status based on index or existing data for rich demo
-                const isBlacklist = idx === 3;
-                const isWarning = idx === 1;
+            <tbody>
+              {pagedCustomers.pageItems.map((c) => {
                 return (
-                  <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-6 py-4">
-                      <span className="font-mono font-bold text-emerald-700 block">{c.customer_code}</span>
+                  <tr key={c.id}>
+                    <td>
+                      <span className="font-mono font-bold text-emerald-700 block truncate" title={c.customer_code}>{c.customer_code}</span>
                       <span className="text-[11px] text-slate-400 font-mono">{c.nik}</span>
                     </td>
-                    <td className="px-6 py-4 font-semibold text-slate-800">
-                      <div>{c.full_name}</div>
+                    <td className="font-semibold text-slate-800">
+                      <div className="truncate" title={c.full_name}>{c.full_name}</div>
                       <div className="text-[11px] text-slate-400 font-normal">{c.occupation || 'Wiraswasta'}</div>
                     </td>
-                    <td className="px-6 py-4 text-slate-700 font-medium">{c.phone}</td>
-                    <td className="px-6 py-4">
-                      {isBlacklist ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800 border border-rose-300">
-                          BLACKLIST (RISIKO HUKUM)
-                        </span>
-                      ) : isWarning ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-300">
-                          PERINGATAN (SP-1)
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-300">
-                          LANCAR (GRADE A)
-                        </span>
-                      )}
+                    <td className="text-slate-700 font-medium">{c.phone}</td>
+                    <td>
+                      <RiskBadge status={c.risk_status} note={c.risk_note} />
                     </td>
-                    <td className="px-6 py-4">
-                      <Badge variant={c.documents && c.documents.length > 0 ? 'success' : 'warning'}>
-                        {c.documents && c.documents.length > 0 ? 'KTP TERVERIFIKASI' : 'BELUM UNGGAH KTP'}
+                    <td>
+                      <Badge variant={c.documents?.some((d) => d.document_type === 'KTP') ? 'success' : 'warning'}>
+                        {c.documents?.some((d) => d.document_type === 'KTP') ? 'KTP TERUNGGAH' : 'BELUM UNGGAH KTP'}
                       </Badge>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="text-center">
                       <button
                         onClick={() => navigate(`/customers/${c.id}`)}
                         className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-medium cursor-pointer transition-colors border border-emerald-200"
@@ -179,111 +213,42 @@ export const Customers: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <Pager page={pagedCustomers.page} totalPages={pagedCustomers.totalPages} total={pagedCustomers.total} pageSize={50} onPage={pagedCustomers.setPage} label="nasabah" />
       </Card>
 
       {/* Form Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Registrasi Nasabah Baru">
-        <form onSubmit={handleCreateCustomer} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">NIK (Nomor Induk Kependudukan)</label>
-              <input
-                type="text"
-                required
-                maxLength={16}
-                value={nik}
-                onChange={(e) => setNik(e.target.value)}
-                placeholder="3171012345670001"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">Nama Lengkap (Sesuai KTP)</label>
-              <input
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Ahmad Subagyo"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-          </div>
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Registrasi Nasabah Baru" maxWidth="4xl">
+        <form onSubmit={handleCreateCustomer} className="space-y-5 text-xs text-slate-800">
+          <NewCustomerFields
+            value={form}
+            onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
+            disabled={submitting}
+            nikMatch={nikMatch}
+          />
+          <p className="text-[11px] text-slate-500">Foto barang &amp; video diunggah saat membuat Gadai Baru (langkah Barang).</p>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">Jenis Kelamin</label>
-              <select
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <span className="text-[11px] font-medium text-amber-700 min-h-[1em]">{submitting ? 'Menyimpan nasabah...' : formError}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="rounded-xl bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer"
               >
-                <option value="MALE">Laki-laki (MALE)</option>
-                <option value="FEMALE">Perempuan (FEMALE)</option>
-              </select>
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={!!formError || submitting}
+                className="rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {submitting ? 'Menyimpan...' : 'Simpan Nasabah'}
+              </button>
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">Nomor HP / WhatsApp</label>
-              <input
-                type="text"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="081234567890"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">Pekerjaan</label>
-              <input
-                type="text"
-                value={occupation}
-                onChange={(e) => setOccupation(e.target.value)}
-                placeholder="Karyawan Swasta"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">Alamat Lengkap</label>
-            <textarea
-              rows={2}
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="Jl. Sudirman No. 45, RT 01 RW 02..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-700">Upload Document Foto KTP (MinIO Private Bucket)</label>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setKtpFile(e.target.files?.[0] || null)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-600 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-100 file:text-emerald-800 file:font-semibold cursor-pointer"
-            />
-          </div>
-
-          <div className="pt-4 flex justify-end space-x-3 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium hover:bg-slate-200 cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-semibold cursor-pointer shadow-sm transition-colors"
-            >
-              {submitting ? 'Menyimpan...' : 'Simpan Nasabah'}
-            </button>
           </div>
         </form>
       </Modal>
     </div>
   );
 };
+

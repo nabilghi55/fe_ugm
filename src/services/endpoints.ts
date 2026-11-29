@@ -21,6 +21,10 @@ export const authApi = {
     const res = await api.post<APIResponse<any>>('/auth/login', { username, password });
     return res.data;
   },
+  changePassword: async (oldPassword: string, newPassword: string) => {
+    const res = await api.post<APIResponse<null>>('/auth/change-password', { old_password: oldPassword, new_password: newPassword });
+    return res.data;
+  },
 };
 
 export const storageApi = {
@@ -33,15 +37,17 @@ export const storageApi = {
     return res.data.data;
   },
   uploadToPresignedUrl: async (uploadUrl: string, file: File) => {
+    if (uploadUrl.includes('mock-upload')) {
+      return; // Dev fallback mode (MinIO tidak dikonfigurasi)
+    }
     try {
-      if (uploadUrl.includes('mock-upload')) {
-        return; // Dev fallback mode
-      }
       await axios.put(uploadUrl, file, {
         headers: { 'Content-Type': file.type },
       });
     } catch (e) {
-      console.warn('Storage upload fallback warning:', e);
+      // Jangan ditelan diam-diam: kalau upload gagal, data dokumen tidak boleh tercatat.
+      console.error('Storage upload failed:', e);
+      throw new Error(`Upload file "${file.name}" gagal. Periksa koneksi / server penyimpanan (MinIO) lalu coba lagi.`);
     }
   },
 };
@@ -49,6 +55,10 @@ export const storageApi = {
 export const customerApi = {
   list: async (search = '', page = 1, limit = 20) => {
     const res = await api.get<APIResponse<PaginatedData<Customer>>>(`/customers?search=${search}&page=${page}&limit=${limit}`);
+    return res.data.data;
+  },
+  updateRisk: async (id: string, status: 'LANCAR' | 'PERINGATAN' | 'BLACKLIST', note: string) => {
+    const res = await api.put<APIResponse<Customer>>(`/customers/${id}/risk-status`, { status, note });
     return res.data.data;
   },
   get: async (id: string) => {
@@ -91,20 +101,7 @@ export const assetApi = {
   },
 };
 
-export const marketPriceApi = {
-  search: async (params: { brand: string; model: string; variant?: string; category_id?: string; condition?: string }) => {
-    const query = new URLSearchParams(params as any).toString();
-    const res = await api.get<APIResponse<MarketPriceResult>>(`/market-price/search?${query}`);
-    return res.data.data;
-  },
-};
 
-export const appraisalApi = {
-  create: async (data: any) => {
-    const res = await api.post<APIResponse<Appraisal>>('/appraisals', data);
-    return res.data.data;
-  },
-};
 
 export const pawnApi = {
   list: async (status = '', search = '', page = 1, limit = 20) => {
@@ -145,8 +142,19 @@ export const pawnApi = {
     });
     return res.data.data;
   },
-  releaseAsset: async (id: string, receiverName: string, receiverIDNumber: string, proofKey = '', notes = '') => {
+  // Tandai / batalkan status Siap Lelang (hanya jika sudah lewat batas terakhir perpanjangan)
+  auction: async (id: string, action: 'MARK' | 'UNMARK', note = '') => {
+    const res = await api.post<APIResponse<PawnTransaction>>(`/pawn-transactions/${id}/auction`, { action, note });
+    return res.data.data;
+  },
+  // Catat bahwa nota SBG (tanpa paymentId) atau bukti bayar (dengan paymentId) sudah dicetak
+  markPrinted: async (id: string, paymentId?: string) => {
+    const res = await api.post<APIResponse<null>>(`/pawn-transactions/${id}/mark-printed`, paymentId ? { payment_id: paymentId } : {});
+    return res.data;
+  },
+  releaseAsset: async (id: string, sbgCode: string, receiverName: string, receiverIDNumber: string, proofKey = '', notes = '') => {
     const res = await api.post<APIResponse<any>>(`/pawn-transactions/${id}/release`, {
+      sbg_code: sbgCode,
       receiver_name: receiverName,
       receiver_id_number: receiverIDNumber,
       proof_object_key: proofKey,
@@ -179,4 +187,64 @@ export const auditLogApi = {
     const res = await api.get<APIResponse<PaginatedData<AuditLog>>>(`/audit-logs?entity=${entity}&action=${action}&page=${page}&limit=${limit}`);
     return res.data.data;
   },
+};
+
+export const settingsApi = {
+  get: async () => {
+    const res = await api.get<APIResponse<{ ltv_percent: number; grace_days: number }>>('/settings');
+    return res.data.data;
+  },
+  updateGrace: async (graceDays: number) => {
+    const res = await api.put<APIResponse<{ ltv_percent: number; grace_days: number }>>('/settings/grace', { grace_days: graceDays });
+    return res.data.data;
+  },
+  updateLtv: async (ltvPercent: number) => {
+    const res = await api.put<APIResponse<{ ltv_percent: number }>>('/settings/ltv', { ltv_percent: ltvPercent });
+    return res.data.data;
+  },
+};
+
+// ---------- Admin & laporan (data asli) ----------
+export interface BranchSummary {
+  id: string; code: string; name: string; address: string; phone: string; is_active: boolean;
+  staff_count: number; active_loans: number; outstanding: number; items_stored: number;
+}
+export interface PaymentRow {
+  id: string; payment_number: string; payment_type: string; principal_paid: number; interest_paid: number; admin_paid: number;
+  storage_paid: number; penalty_paid: number; total_amount: number; payment_method: string; receipt_printed_at?: string | null;
+  created_at: string; pawn_id: string; pawn_number: string; customer_name: string; extension_numbers: string;
+}
+export interface ReportSummary {
+  period_income: { period: number; label: string; count: number; amount: number }[];
+  from: string; to: string; total_disbursed: number; total_income: number; total_outstanding: number; total_items_stored: number;
+  branches: { code: string; name: string; disbursed: number; admin_income: number; fee_income: number; total_income: number; outstanding: number; items_stored: number }[];
+  daily: { day: string; disbursed: number; collected: number }[];
+  categories: { category: string; count: number; principal: number }[];
+}
+export interface AppUser {
+  id: string; username: string; email: string; full_name: string; role: string; is_active: boolean;
+  branch_id?: string | null; branch?: { id: string; name: string; code: string } | null; last_login_at?: string | null;
+}
+
+export const userApi = {
+  list: async () => (await api.get<APIResponse<AppUser[]>>('/users')).data.data,
+  create: async (data: { username: string; full_name: string; email?: string; role: string; branch_id?: string | null; password: string }) =>
+    (await api.post<APIResponse<AppUser>>('/users', data)).data.data,
+  update: async (id: string, data: { full_name: string; role: string; branch_id?: string | null; is_active: boolean }) =>
+    (await api.put<APIResponse<null>>(`/users/${id}`, data)).data,
+  resetPassword: async (id: string, newPassword: string) =>
+    (await api.post<APIResponse<null>>(`/users/${id}/reset-password`, { new_password: newPassword })).data,
+};
+
+export const branchApi = {
+  list: async () => (await api.get<APIResponse<BranchSummary[]>>('/branches')).data.data,
+};
+
+export const paymentApi = {
+  list: async (from = '', to = '', page = 1, limit = 100) =>
+    (await api.get<APIResponse<PaginatedData<PaymentRow>>>(`/payments?from=${from}&to=${to}&page=${page}&limit=${limit}`)).data.data,
+};
+
+export const reportApi = {
+  summary: async (from = '', to = '') => (await api.get<APIResponse<ReportSummary>>(`/reports/summary?from=${from}&to=${to}`)).data.data,
 };

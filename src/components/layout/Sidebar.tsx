@@ -4,7 +4,6 @@ import {
   BarChart3,
   Boxes,
   Building2,
-  Calculator,
   Clock,
   CreditCard,
   FileText,
@@ -19,6 +18,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import type { Role } from '../../types';
+import { PAGE_ROLES } from './TabWorkspace';
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -54,9 +54,8 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: 'Intelijen & Laporan',
+    label: 'Laporan',
     items: [
-      { name: 'Appraisal', path: '/appraisal', icon: Calculator },
       { name: 'Laporan', path: '/reports', icon: BarChart3 },
     ],
   },
@@ -98,13 +97,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
         }`}
       >
         <div className="flex min-h-[76px] items-center justify-between border-b border-white/10 px-5">
-          <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center border border-emerald-300/35 bg-emerald-300 text-[9px] font-bold tracking-[-0.03em] text-[#13231c]">
-              UGM
-            </div>
+          <div className="flex flex-col gap-1.5 py-3">
+            <img src="/ugm-logo.png" alt="UGM — Usaha Gadai Mandiri" className="h-11 w-auto object-contain object-left" />
             <div>
-              <p className="text-[13px] font-semibold leading-none tracking-[0.05em]">UNIT GADAI MANDIRI</p>
-              <div className="mt-1.5 flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5">
                 <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-wider text-emerald-300 border border-emerald-400/30">
                   SYARIAH
                 </span>
@@ -126,9 +122,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
 
         <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label="Navigasi utama">
           {navGroups.map((group) => {
-            const visibleItems = group.items.filter(
-              (item) => !item.roles || (user && item.roles.includes(user.role))
-            );
+            const visibleItems = group.items.filter((item) => {
+              const roles = PAGE_ROLES[item.path] || item.roles;
+              return !roles || (user && roles.includes(user.role));
+            });
 
             if (visibleItems.length === 0) return null;
 

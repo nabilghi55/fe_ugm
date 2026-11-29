@@ -23,7 +23,7 @@ export interface Branch {
 export interface CustomerDocument {
   id: string;
   customer_id: string;
-  document_type: 'KTP' | 'SELFIE' | 'SELFIE_WITH_KTP' | 'OTHER';
+  document_type: 'KTP' | 'SELFIE' | 'SELFIE_WITH_KTP' | 'SELFIE_WITH_FORM' | 'ASSET_PHOTO' | 'VIDEO_STATEMENT' | 'OTHER';
   object_key: string;
   view_url?: string;
   ocr_data?: string;
@@ -31,6 +31,8 @@ export interface CustomerDocument {
   verification_status: 'UNVERIFIED' | 'VERIFIED' | 'REJECTED';
   verified_at?: string;
 }
+
+export type RiskStatus = 'LANCAR' | 'PERINGATAN' | 'BLACKLIST';
 
 export interface Customer {
   id: string;
@@ -52,6 +54,9 @@ export interface Customer {
   emergency_contact_name?: string;
   emergency_contact_phone?: string;
   emergency_contact_relationship?: string;
+  risk_status?: RiskStatus;
+  risk_note?: string;
+  risk_updated_at?: string | null;
   documents?: CustomerDocument[];
   created_at: string;
 }
@@ -200,6 +205,11 @@ export interface PawnTransaction {
   status: PawnStatus;
   approved_at?: string;
   approval_notes?: string;
+  nota_printed_at?: string | null;
+  auction_marked_at?: string | null;
+  auction_note?: string;
+  disbursement?: { processed_at: string; amount: number; method: string } | null;
+  payments?: Payment[];
   extensions?: PawnExtension[];
   created_at: string;
 }
@@ -225,6 +235,17 @@ export interface PaymentCalculation {
   penalty_fee: number;
   days_overdue: number;
   total_payoff: number;
+  // Skema periode 10 hari
+  period_fee: number;
+  periods_behind: number;
+  extensions_used: number;
+  extensions_left: number;
+  max_extensions: number;
+  next_period_start: string;
+  next_period_end: string;
+  grace_days: number;
+  final_deadline: string;
+  auction_eligible: boolean;
 }
 
 export interface Inventory {
@@ -252,6 +273,11 @@ export interface DashboardSummary {
   total_customers: number;
   stored_assets_count: number;
   completed_loans_count: number;
+  income_total: number;
+  income_month: number;
+  income_admin_awal: number;
+  income_extensions: number;
+  today_net_cash_out: number;
 }
 
 export interface AuditLog {
@@ -284,4 +310,21 @@ export interface PaginatedMeta {
 export interface PaginatedData<T> {
   data: T[];
   meta: PaginatedMeta;
+}
+
+export interface Payment {
+  id: string;
+  pawn_transaction_id: string;
+  payment_number: string;
+  payment_type: 'INTEREST_PAYMENT' | 'EXTENSION_PAYMENT' | 'FULL_PAYOFF' | 'PARTIAL_PAYMENT' | string;
+  principal_paid: number;
+  interest_paid: number;
+  admin_paid: number;
+  storage_paid: number;
+  penalty_paid: number;
+  total_amount: number;
+  payment_method: string;
+  reference_number?: string;
+  receipt_printed_at?: string | null;
+  created_at: string;
 }

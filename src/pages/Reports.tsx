@@ -1,195 +1,266 @@
-import React, { useState } from 'react';
-import { BarChart3, FileSpreadsheet, FileText, Filter, TrendingUp, Package, ShieldCheck, DollarSign, Building } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Download, FileSpreadsheet } from 'lucide-react';
 import { Card } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
-import { useAuthStore } from '../store/authStore';
+import { reportApi, paymentApi, pawnApi, ReportSummary } from '../services/endpoints';
+import { useRefreshOnActivate } from '../utils/dataSync';
+import { downloadCsv } from '../utils/csv';
+import type { PawnTransaction } from '../types';
+import { currentPeriodLabel } from '../utils/periods';
+
+const formatIDR = (v: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v || 0);
+const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export const Reports: React.FC = () => {
-  const { user } = useAuthStore();
-  const [selectedBranch, setSelectedBranch] = useState('ALL');
+  const today = new Date();
+  const [from, setFrom] = useState(isoDate(new Date(today.getFullYear(), today.getMonth(), 1)));
+  const [to, setTo] = useState(isoDate(today));
+  const [rep, setRep] = useState<ReportSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [exporting, setExporting] = useState('');
 
-  const isPusat = user?.username === 'admin_pusat' || user?.role === 'SUPER_ADMIN';
-
-  const reportTypes = [
-    { title: 'Laporan Consolidated Profit & Margin Syariah', desc: 'Rincian profitabilitas bersih, pendapatan ujrah titip & admin per cabang' },
-    { title: 'Laporan Konsolidasi Barang Gadai (Inventory)', desc: 'Rincian total fisik barang gadai yang tersimpan di gudang 3 cabang' },
-    { title: 'Laporan Pencairan Pinjaman (Disbursement)', desc: 'Rincian nominal pencairan per cabang & tanggal' },
-    { title: 'Laporan Outstanding Pinjaman Active', desc: 'Portofolio pinjaman berjalan dan agunan' },
-    { title: 'Laporan Ta\'widh & Kompensasi Keterlambatan', desc: 'Daftar kompensasi operasional riil dari transaksi overdue' },
-    { title: 'Laporan Audit Performa Appraiser', desc: 'Akurasi appraisal vs harga pasar second' },
-  ];
-
-  const branchProfitData = [
-    { code: 'BR-PDG-001', name: 'Cabang Nanggalo', totalLoan: 'Rp 450.000.000', interestIncome: 'Rp 18.000.000', adminFee: 'Rp 4.500.000', totalProfit: 'Rp 22.500.000', itemStored: 42, status: 'Top Performer' },
-    { code: 'BR-PDG-002', name: 'Cabang Pasar Raya', totalLoan: 'Rp 380.000.000', interestIncome: 'Rp 15.200.000', adminFee: 'Rp 3.800.000', totalProfit: 'Rp 19.000.000', itemStored: 35, status: 'High Volume' },
-    { code: 'BR-PDG-003', name: 'Cabang Azizi', totalLoan: 'Rp 290.000.000', interestIncome: 'Rp 11.600.000', adminFee: 'Rp 2.900.000', totalProfit: 'Rp 14.500.000', itemStored: 28, status: 'Growing' },
-  ];
-
-  const formatIDR = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+  const load = () => {
+    setLoading(true);
+    setError('');
+    reportApi
+      .summary(from, to)
+      .then(setRep)
+      .catch((e) => setError(e.response?.data?.message || e.message))
+      .finally(() => setLoading(false));
   };
+  useEffect(load, [from, to]);
+  useRefreshOnActivate(load);
+
+  const exportBranches = () =>
+    rep && downloadCsv(`rekap_cabang_${from}_${to}.csv`, [
+      ['Kode', 'Cabang', 'Pencairan', 'Pendapatan Admin Awal', 'Pendapatan Perpanjangan', 'Total Pendapatan', 'Pinjaman Berjalan', 'Barang di Gudang'],
+      ...rep.branches.map((b) => [b.code, b.name, b.disbursed, b.admin_income, b.fee_income, b.total_income, b.outstanding, b.items_stored]),
+      ['', 'TOTAL', rep.total_disbursed, '', '', rep.total_income, rep.total_outstanding, rep.total_items_stored],
+    ]);
+
+  const exportPeriods = () =>
+    rep && downloadCsv(`pendapatan_per_periode_${from}_${to}.csv`, [
+      ['Periode', 'Jumlah Transaksi', 'Pendapatan Admin'],
+      ...rep.period_income.map((p) => [p.label, p.count, p.amount]),
+      ['TOTAL', rep.period_income.reduce((n, p) => n + p.count, 0), rep.period_income.reduce((n, p) => n + p.amount, 0)],
+    ]);
+
+  const exportDaily = () =>
+    rep && downloadCsv(`arus_kas_${from}_${to}.csv`, [['Tanggal', 'Pencairan', 'Pembayaran Masuk'], ...rep.daily.map((d) => [d.day, d.disbursed, d.collected])]);
+
+  const exportTransactions = async () => {
+    setExporting('trx');
+    try {
+      const res = await pawnApi.list('', '', 1, 5000);
+      const start = new Date(from + 'T00:00:00');
+      const end = new Date(to + 'T23:59:59');
+      const rows = (res.data || []).filter((p: PawnTransaction) => {
+        const d = new Date(p.loan_date);
+        return d >= start && d <= end;
+      });
+      downloadCsv(`transaksi_${from}_${to}.csv`, [
+        ['No Transaksi', 'Tanggal Akad', 'Jatuh Tempo', 'Periode', 'Nasabah', 'NIK', 'Barang', 'Cabang', 'Pokok', 'Admin per Periode', 'Status'],
+        ...rows.map((p: PawnTransaction) => [
+          p.pawn_number, p.loan_date?.slice(0, 10), p.due_date?.slice(0, 10), currentPeriodLabel(p), p.customer?.full_name, p.customer?.nik,
+          p.appraisal?.asset ? `${p.appraisal.asset.brand} ${p.appraisal.asset.model}` : '', p.branch?.name, p.principal_amount, p.administration_fee, p.status,
+        ]),
+      ]);
+    } finally {
+      setExporting('');
+    }
+  };
+
+  const exportPayments = async () => {
+    setExporting('pay');
+    try {
+      const res = await paymentApi.list(from, to, 1, 5000);
+      downloadCsv(`pembayaran_${from}_${to}.csv`, [
+        ['No Bayar', 'Tanggal', 'No Transaksi', 'Nasabah', 'Jenis / Periode', 'Pokok', 'Biaya Admin', 'Denda', 'Total', 'Metode'],
+        ...(res.data || []).map((r) => [r.payment_number, r.created_at.slice(0, 10), r.pawn_number, r.customer_name,
+          r.payment_type === 'EXTENSION_PAYMENT' ? `Perpanjangan ke-${r.extension_numbers}` : r.payment_type === 'FULL_PAYOFF' ? (r.extension_numbers ? `Pelunasan (+ periode telat ${r.extension_numbers})` : 'Pelunasan') : r.payment_type,
+          r.principal_paid, r.admin_paid + r.interest_paid, r.penalty_paid, r.total_amount, r.payment_method]),
+      ]);
+    } finally {
+      setExporting('');
+    }
+  };
+
+  const maxDaily = Math.max(1, ...(rep?.daily || []).map((d) => Math.max(d.disbursed, d.collected)));
+  const totalCat = (rep?.categories || []).reduce((n, c) => n + c.count, 0);
 
   return (
     <div className="space-y-6 animate-fade-in font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Laporan Operasional & Keuangan</h1>
-          <p className="text-xs text-slate-500">
-            {isPusat
-              ? 'Laporan Konsolidasi Kantor Pusat Padang — Profitabilitas & Rekap Barang Gadai per Cabang'
-              : 'Export laporan bisnis gadai dalam format Excel & PDF'}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Laporan & Rekap</h1>
+          <p className="text-xs text-slate-500">Semua angka dihitung langsung dari transaksi yang tercatat</p>
         </div>
-
-        {isPusat && (
-          <div className="flex items-center space-x-2">
-            <span className="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center space-x-1.5">
-              <Building className="w-4 h-4 text-emerald-600" />
-              <span>Akses Kantor Pusat (Head Office)</span>
-            </span>
-          </div>
-        )}
+        <div className="flex items-center gap-2 text-xs">
+          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2" />
+          <span className="text-slate-400">s/d</span>
+          <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2" />
+        </div>
       </div>
 
-      {/* Head Office Executive Summary Section (Shown for Pusat / Admin) */}
-      {isPusat && (
-        <div className="space-y-4">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center space-x-2">
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
-            <span>Laporan Profitabilitas & Barang Gadai 3 Cabang Kota Padang</span>
-          </h2>
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{error}</p>}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card className="p-4 bg-emerald-50/60 border border-emerald-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-emerald-800 font-medium">Total Profit Konsolidasi (3 Cabang)</span>
-                <DollarSign className="w-5 h-5 text-emerald-600" />
-              </div>
-              <h3 className="text-2xl font-extrabold text-emerald-700">Rp 56.000.000</h3>
-              <p className="text-[11px] text-slate-600">Gabungan Ujrah Titip & Admin (Nanggalo, Pasar Raya, Azizi)</p>
-            </Card>
-
-            <Card className="p-4 bg-teal-50/60 border border-teal-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-teal-800 font-medium">Total Barang Tersimpan (Cross-Branch)</span>
-                <Package className="w-5 h-5 text-teal-600" />
-              </div>
-              <h3 className="text-2xl font-extrabold text-teal-700">105 Unit Barang</h3>
-              <p className="text-[11px] text-slate-600">Total Nilai Agunan Rp 1.120.000.000</p>
-            </Card>
-
-            <Card className="p-4 bg-slate-50 border border-slate-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-700 font-medium">Total Loan Outstanding</span>
-                <ShieldCheck className="w-5 h-5 text-emerald-600" />
-              </div>
-              <h3 className="text-2xl font-extrabold text-slate-900">Rp 1.120.000.000</h3>
-              <p className="text-[11px] text-slate-500">Portofolio aktif di seluruh cabang Padang</p>
-            </Card>
-          </div>
-
-          {/* Branch Profit & Inventory Breakdown Table */}
-          <Card className="p-4 bg-white border border-slate-200 space-y-3">
-            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Breakdown Kinerja Profit & Gudang per Cabang</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
-                    <th className="py-2.5 px-3">Kode & Nama Cabang</th>
-                    <th className="py-2.5 px-3">Total Pinjaman</th>
-                    <th className="py-2.5 px-3">Pendapatan Ujrah Titip</th>
-                    <th className="py-2.5 px-3">Biaya Admin</th>
-                    <th className="py-2.5 px-3">Total Profit</th>
-                    <th className="py-2.5 px-3">Barang di Gudang</th>
-                    <th className="py-2.5 px-3 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
-                  {branchProfitData.map((b) => (
-                    <tr key={b.code} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-3">
-                        <span className="font-bold text-slate-800 block">{b.name}</span>
-                        <span className="text-[10px] text-slate-400 font-mono">{b.code}</span>
-                      </td>
-                      <td className="py-3 px-3 font-semibold text-slate-700">{b.totalLoan}</td>
-                      <td className="py-3 px-3 text-emerald-700 font-semibold">{b.interestIncome}</td>
-                      <td className="py-3 px-3 text-emerald-700 font-semibold">{b.adminFee}</td>
-                      <td className="py-3 px-3 font-extrabold text-emerald-700">{b.totalProfit}</td>
-                      <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-800 font-semibold text-[11px]">
-                          {b.itemStored} unit
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        <Badge variant="success">{b.status}</Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {/* Filter Controls Card */}
-      <Card className="p-4 grid grid-cols-1 md:grid-cols-4 gap-4 bg-white border border-slate-200 shadow-sm">
-        <div>
-          <label className="text-xs text-slate-600 block mb-1 font-semibold">Filter Cabang</label>
-          <select
-            value={selectedBranch}
-            onChange={(e) => setSelectedBranch(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer font-medium"
-          >
-            <option value="ALL">Semua Cabang (Pusat Konsolidasi)</option>
-            <option value="BR-PDG-001">BR-PDG-001 - Cabang Nanggalo</option>
-            <option value="BR-PDG-002">BR-PDG-002 - Cabang Pasar Raya</option>
-            <option value="BR-PDG-003">BR-PDG-003 - Cabang Azizi</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-xs text-slate-600 block mb-1 font-semibold">Tanggal Mulai</label>
-          <input type="date" defaultValue="2026-09-01" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer" />
-        </div>
-        <div>
-          <label className="text-xs text-slate-600 block mb-1 font-semibold">Tanggal Selesai</label>
-          <input type="date" defaultValue="2026-09-17" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer" />
-        </div>
-        <div className="flex items-end">
-          <button className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center space-x-2 cursor-pointer transition-colors shadow-sm">
-            <Filter className="w-4 h-4" />
-            <span>Terapkan Filter</span>
-          </button>
-        </div>
-      </Card>
-
-      {/* Report Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {reportTypes.map((rep, idx) => (
-          <Card key={idx} className="space-y-4 bg-white border border-slate-200 shadow-sm hover:border-emerald-200 transition-colors">
-            <div className="flex items-start space-x-3">
-              <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200">
-                <BarChart3 className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-800">{rep.title}</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{rep.desc}</p>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 flex space-x-2">
-              <button className="flex-1 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold flex items-center justify-center space-x-1 cursor-pointer transition-colors">
-                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Export Excel</span>
-              </button>
-              <button className="flex-1 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-semibold flex items-center justify-center space-x-1 cursor-pointer transition-colors">
-                <FileText className="w-3.5 h-3.5 text-rose-600" />
-                <span>Export PDF</span>
-              </button>
-            </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          ['Pencairan (periode)', formatIDR(rep?.total_disbursed || 0)],
+          ['Pendapatan (periode)', formatIDR(rep?.total_income || 0)],
+          ['Pinjaman berjalan (saat ini)', formatIDR(rep?.total_outstanding || 0)],
+          ['Barang di gudang (saat ini)', `${rep?.total_items_stored || 0} unit`],
+        ].map(([k, v]) => (
+          <Card key={k} className="p-4 bg-white border border-slate-200">
+            <p className="text-xs text-slate-500">{k}</p>
+            <p className="text-xl font-extrabold text-slate-900">{loading ? '…' : v}</p>
           </Card>
         ))}
       </div>
+
+      {/* Pendapatan per periode 10 hari */}
+      <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
+        <div className="flex items-center justify-between px-4 py-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-800">Pendapatan per Periode</h3>
+            <p className="text-[11px] text-slate-500">Biaya admin 10% pokok: periode awal (saat pencairan) dan tiap perpanjangan 10 hari</p>
+          </div>
+          <button onClick={exportPeriods} disabled={!rep} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer">
+            <Download className="h-3.5 w-3.5" /> CSV
+          </button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="data-table min-w-[560px]">
+            <colgroup><col style={{ width: '46%' }} /><col style={{ width: '22%' }} /><col style={{ width: '32%' }} /></colgroup>
+            <thead><tr><th>Periode</th><th className="text-right">Jumlah Transaksi</th><th className="text-right">Pendapatan Admin</th></tr></thead>
+            <tbody>
+              {(rep?.period_income || []).map((p) => (
+                <tr key={p.period}>
+                  <td className="font-semibold text-slate-800">{p.label}</td>
+                  <td className="text-right">{p.count}</td>
+                  <td className="text-right font-mono font-bold text-emerald-700">{formatIDR(p.amount)}</td>
+                </tr>
+              ))}
+              {rep && (
+                <tr>
+                  <td className="font-bold text-slate-900">Total</td>
+                  <td className="text-right font-bold">{rep.period_income.reduce((n, p) => n + p.count, 0)}</td>
+                  <td className="text-right font-mono font-black text-slate-900">{formatIDR(rep.period_income.reduce((n, p) => n + p.amount, 0))}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Rekap per cabang */}
+      <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
+        <div className="flex items-center justify-between px-4 py-3">
+          <h3 className="text-sm font-semibold text-slate-800">Rekap per Cabang</h3>
+          <button onClick={exportBranches} disabled={!rep} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer">
+            <Download className="h-3.5 w-3.5" /> CSV
+          </button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="data-table min-w-[900px]">
+            <colgroup>
+              <col style={{ width: '22%' }} /><col style={{ width: '13%' }} /><col style={{ width: '13%' }} /><col style={{ width: '13%' }} />
+              <col style={{ width: '13%' }} /><col style={{ width: '14%' }} /><col style={{ width: '12%' }} />
+            </colgroup>
+            <thead>
+              <tr><th>Cabang</th><th className="text-right">Pencairan</th><th className="text-right">Admin Awal</th><th className="text-right">Perpanjangan</th><th className="text-right">Total Pendapatan</th><th className="text-right">Pinjaman Berjalan</th><th className="text-right">Gudang</th></tr>
+            </thead>
+            <tbody>
+              {(rep?.branches || []).map((b) => (
+                <tr key={b.code}>
+                  <td><span className="font-semibold text-slate-800">{b.name}</span><span className="block text-[10px] font-mono text-slate-400">{b.code}</span></td>
+                  <td className="text-right font-mono">{formatIDR(b.disbursed)}</td>
+                  <td className="text-right font-mono">{formatIDR(b.admin_income)}</td>
+                  <td className="text-right font-mono">{formatIDR(b.fee_income)}</td>
+                  <td className="text-right font-mono font-bold text-emerald-700">{formatIDR(b.total_income)}</td>
+                  <td className="text-right font-mono">{formatIDR(b.outstanding)}</td>
+                  <td className="text-right">{b.items_stored} unit</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Arus kas harian */}
+        <Card className="lg:col-span-2 space-y-3 bg-white border border-slate-200 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-800">Arus Kas Harian</h3>
+            <div className="flex items-center gap-3 text-[11px] text-slate-500">
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-orange-600" />Pencairan</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-600" />Pembayaran masuk</span>
+              <button onClick={exportDaily} disabled={!rep} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2 py-0.5 font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer">
+                <Download className="h-3 w-3" /> CSV
+              </button>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <div className="flex min-w-full items-stretch gap-[3px] border-b border-slate-300" style={{ minWidth: `${(rep?.daily.length || 0) * 22}px` }}>
+              {(rep?.daily || []).map((d) => {
+                const short = (v: number) => (v >= 1_000_000 ? `${(v / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })}jt` : `${Math.round(v / 1000)}rb`);
+                return (
+                  <div key={d.day} className="flex h-48 min-w-[18px] flex-1 items-end gap-[2px]" title={`${d.day}\nPencairan ${formatIDR(d.disbursed)}\nPembayaran ${formatIDR(d.collected)}`}>
+                    {[
+                      { v: d.disbursed, cls: 'bg-orange-600', txt: 'text-orange-700' },
+                      { v: d.collected, cls: 'bg-emerald-600', txt: 'text-emerald-700' },
+                    ].map((bar, i) => (
+                      <div key={i} className="relative flex h-full flex-1 flex-col justify-end">
+                        {bar.v > 0 && (
+                          <span className={`mx-auto mb-1 whitespace-nowrap text-[9px] font-bold leading-none [writing-mode:vertical-rl] rotate-180 ${bar.txt}`}>{short(bar.v)}</span>
+                        )}
+                        <div className={`rounded-t ${bar.cls}`} style={{ height: `${(bar.v / maxDaily) * 72}%` }} />
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex gap-[3px] pt-1" style={{ minWidth: `${(rep?.daily.length || 0) * 22}px` }}>
+              {(rep?.daily || []).map((d, i) => (
+                <span key={d.day} className="min-w-[18px] flex-1 text-center text-[9px] text-slate-400">
+                  {i === 0 || new Date(d.day).getDate() === 1 || i % 5 === 0 || i === (rep?.daily.length || 0) - 1 ? new Date(d.day + 'T00:00:00').getDate() : ''}
+                </span>
+              ))}
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-400">Angka di bawah batang = tanggal. Arahkan kursor ke batang untuk rincian per hari.</p>
+        </Card>
+
+        {/* Komposisi agunan */}
+        <Card className="space-y-3 bg-white border border-slate-200 shadow-sm">
+          <h3 className="text-sm font-semibold text-slate-800">Komposisi Agunan Aktif</h3>
+          {(rep?.categories || []).length === 0 && <p className="text-xs text-slate-400">Belum ada gadai aktif.</p>}
+          {(rep?.categories || []).map((c) => (
+            <div key={c.category} className="space-y-1 text-xs">
+              <div className="flex justify-between">
+                <span className="font-medium text-slate-700">{c.category}</span>
+                <span className="text-slate-500">{c.count} unit · {formatIDR(c.principal)}</span>
+              </div>
+              <div className="h-2 rounded-full bg-slate-100">
+                <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${(c.count / (totalCat || 1)) * 100}%` }} />
+              </div>
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      {/* Export data mentah */}
+      <Card className="flex flex-wrap items-center gap-3 bg-white border border-slate-200 shadow-sm">
+        <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+        <span className="text-xs font-semibold text-slate-800">Download data periode ini (CSV, buka di Excel):</span>
+        <button onClick={exportTransactions} disabled={!!exporting} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
+          {exporting === 'trx' ? 'Menyiapkan...' : 'Daftar Transaksi'}
+        </button>
+        <button onClick={exportPayments} disabled={!!exporting} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
+          {exporting === 'pay' ? 'Menyiapkan...' : 'Daftar Pembayaran'}
+        </button>
+      </Card>
     </div>
   );
 };

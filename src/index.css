@@ -200,7 +200,9 @@
   #printable-ugm-receipt,
   #printable-ugm-receipt *,
   #printable-thermal-receipt,
-  #printable-thermal-receipt * {
+  #printable-thermal-receipt *,
+  #printable-payment-receipt,
+  #printable-payment-receipt * {
     visibility: visible;
   }
   #printable-pink-paper {
@@ -258,3 +260,59 @@
   }
 }
 
+
+/* Tabel data seragam: kolom lebar tetap + garis pemisah antar kolom (ala aplikasi akuntansi).
+   Lebar kolom diatur per tabel lewat <colgroup>. */
+@layer components {
+  .data-table {
+    @apply w-full table-fixed border-collapse text-left text-xs text-slate-700;
+  }
+  /* Judul kolom: latar hijau tua (warna sidebar) + teks putih supaya jelas beda dari isi */
+  .data-table thead {
+    @apply bg-[#1d3a2d] text-[11px] font-semibold uppercase tracking-wider text-white;
+  }
+  .data-table thead tr {
+    @apply border-b-2 border-emerald-500;
+  }
+  .data-table th,
+  .data-table td {
+    @apply px-4 py-3 align-middle;
+  }
+  .data-table th + th {
+    @apply border-l border-white/15;
+  }
+  .data-table td + td {
+    @apply border-l border-slate-100;
+  }
+  .data-table tbody tr + tr {
+    @apply border-t border-slate-100;
+  }
+  /* Baris selang-seling + sorot saat kursor di atas baris.
+     Baris yang punya warna sendiri (mis. telat = merah) tetap memakai warnanya. */
+  .data-table tbody tr {
+    @apply bg-white;
+  }
+  .data-table tbody tr:nth-child(even) {
+    @apply bg-[#f3f6f4];
+  }
+  /* Kolom aksi selalu terlihat di kanan walau tabel digeser ke samping */
+  .data-table.sticky-actions th:last-child,
+  .data-table.sticky-actions td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: -8px 0 10px -8px rgba(15, 23, 42, 0.25);
+  }
+  .data-table.sticky-actions th:last-child {
+    @apply bg-[#1d3a2d];
+  }
+  .data-table.sticky-actions td:last-child {
+    background-color: inherit;
+  }
+  .data-table tbody tr {
+    @apply transition-colors;
+  }
+  .data-table tbody tr:hover {
+    @apply bg-emerald-50;
+  }
+}

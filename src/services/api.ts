@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
+import { markDataChanged } from '../utils/dataSync';
 
 const metaEnv = (import.meta as unknown as { env?: Record<string, string> }).env;
 const API_BASE_URL = metaEnv?.VITE_API_URL || '/api/v1';
@@ -20,7 +21,12 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Data berubah -> tab lain akan memuat ulang saat dibuka
+    const m = (response.config.method || 'get').toLowerCase();
+    if (m !== 'get' && !String(response.config.url || '').includes('/auth/')) markDataChanged();
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
     if (error.response?.status === 401 && !originalRequest._retry) {

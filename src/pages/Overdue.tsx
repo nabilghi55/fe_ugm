@@ -1,218 +1,200 @@
-import React, { useState } from 'react';
-import { PhoneCall, MessageCircle, AlertTriangle, RefreshCw, CheckCircle, Clock } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { MessageCircle, RefreshCw, BellRing, CalendarClock, AlertTriangle, ArrowRight } from 'lucide-react';
 import { Card } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
-import { Modal } from '../components/ui/Modal';
-import { useAlert } from '../context/AlertContext';
+import { currentPeriodLabel, MAX_EXTENSIONS } from '../utils/periods';
+import { useRefreshOnActivate } from '../utils/dataSync';
+import {
+  CYCLE_DAYS,
+  REMIND_BEFORE_DAYS,
+  DueReminder,
+  ReminderLevel,
+  buildReminderMessage,
+  fetchDueReminders,
+  openWhatsApp,
+} from '../utils/dueReminders';
+
+const formatIDR = (val: number) =>
+  new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+
+const formatDate = (s: string) =>
+  new Date(s).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+
+const levelStyle: Record<ReminderLevel, { row: string; badge: string }> = {
+  OVERDUE: { row: 'bg-rose-50/70 border-l-4 border-l-rose-500', badge: 'bg-rose-600 text-white' },
+  TODAY: { row: 'bg-amber-50/70 border-l-4 border-l-amber-500', badge: 'bg-amber-500 text-white' },
+  SOON: { row: 'border-l-4 border-l-sky-400', badge: 'bg-sky-100 text-sky-800' },
+};
+
+const levelText = (r: DueReminder) =>
+  r.level === 'OVERDUE' ? `Lewat ${Math.abs(r.daysToDue)} hari` : r.level === 'TODAY' ? 'Jatuh tempo hari ini' : `H-${r.daysToDue}`;
 
 export const Overdue: React.FC = () => {
-  const { showSuccess } = useAlert();
-  const [selectedItem, setSelectedItem] = useState<any | null>(null);
-  const [isExtModalOpen, setIsExtModalOpen] = useState(false);
+  const navigate = useNavigate();
+  const [items, setItems] = useState<DueReminder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<'ALL' | ReminderLevel>('ALL');
 
-  const [overdueItems, setOverdueItems] = useState([
-    {
-      pawn_number: 'PWN-260917-004',
-      customer_name: 'Budi Santoso',
-      phone: '081298765432',
-      asset_name: 'Honda Vario 160 CBS (BA 4821 QR)',
-      principal: 12000000,
-      days_overdue: 4,
-      bracket: '1-7 Hari (Masa Perpanjangan)',
-      admin_extension_fee: 1200000, // 10%
-      interest_fee: 1200000, // 10%
-    },
-    {
-      pawn_number: 'PWN-260917-009',
-      customer_name: 'Dewi Lestari',
-      phone: '081311223344',
-      asset_name: 'Samsung Galaxy S24 Ultra 256GB',
-      principal: 9500000,
-      days_overdue: 12,
-      bracket: '8-14 Hari (Peringatan II)',
-      admin_extension_fee: 950000, // 10%
-      interest_fee: 950000, // 10%
-    },
-    {
-      pawn_number: 'PWN-260917-015',
-      customer_name: 'Eko Prasetyo',
-      phone: '081555667788',
-      asset_name: 'Honda Beat Street (BA 2390 LK)',
-      principal: 15000000,
-      days_overdue: 24,
-      bracket: '15-30 Hari (Peringatan III)',
-      admin_extension_fee: 1500000, // 10%
-      interest_fee: 1500000, // 10%
-    },
-  ]);
-
-  const formatIDR = (val: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+  const load = () => {
+    setLoading(true);
+    fetchDueReminders()
+      .then(setItems)
+      .catch((e) => console.error(e))
+      .finally(() => setLoading(false));
   };
 
-  const handleSendWA = (item: any) => {
-    const totalBayar = item.admin_extension_fee + item.interest_fee;
-    const msg = `*PEMBERITAHUAN JATUH TEMPO & PERPANJANGAN GADAI - UNIT GADAI MANDIRI (UGM)*
----------------------------------------------------
-Yth. Bpk/Ibu *${item.customer_name}*,
-Kami menginformasikan bahwa pinjaman gadai Anda *${item.pawn_number}* untuk agunan *${item.asset_name}* telah melewati jatuh tempo *${item.days_overdue} Hari*.
+  useEffect(load, []);
+  useRefreshOnActivate(load);
 
-📌 *RINCIAN BIAYA PERPANJANGAN (10 HARI):*
-• Pokok Pinjaman: ${formatIDR(item.principal)}
-• Biaya Admin Perpanjangan (10%): *${formatIDR(item.admin_extension_fee)}*
-• *Total Wajib Bayar Perpanjangan:* *${formatIDR(item.admin_extension_fee)}*
+  const counts = useMemo(
+    () => ({
+      OVERDUE: items.filter((i) => i.level === 'OVERDUE').length,
+      TODAY: items.filter((i) => i.level === 'TODAY').length,
+      SOON: items.filter((i) => i.level === 'SOON').length,
+    }),
+    [items]
+  );
 
-Mohon segera melakukan perpanjangan atau pelunasan ke kantor cabang UGM. Terima kasih.
-_Unit Gadai Mandiri - Aman & Terpercaya_`;
+  const shown = filter === 'ALL' ? items : items.filter((i) => i.level === filter);
 
-    let cleanPhone = item.phone.replace(/[^0-9]/g, '');
-    if (cleanPhone.startsWith('0')) cleanPhone = '62' + cleanPhone.slice(1);
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
-  };
-
-  const handleConfirmExtension = () => {
-    if (!selectedItem) return;
-    showSuccess(`Perpanjangan gadai ${selectedItem.pawn_number} berhasil diproses dengan Admin 10%!`, 'Perpanjangan Berhasil');
-    setOverdueItems((prev) => prev.filter((i) => i.pawn_number !== selectedItem.pawn_number));
-    setIsExtModalOpen(false);
-  };
+  const summary: { key: ReminderLevel; label: string; color: string }[] = [
+    { key: 'OVERDUE', label: 'Lewat jatuh tempo', color: 'text-rose-700' },
+    { key: 'TODAY', label: 'Jatuh tempo hari ini', color: 'text-amber-700' },
+    { key: 'SOON', label: `Segera (H-1 s/d H-${REMIND_BEFORE_DAYS})`, color: 'text-sky-700' },
+  ];
 
   return (
     <div className="space-y-6 animate-fade-in font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Monitoring Overdue & Perpanjangan</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Pengingat Jatuh Tempo & Perpanjangan</h1>
           <p className="text-xs text-slate-500">
-            Aturan UGM: Pembayaran lewat 10 hari masuk ke perpanjangan dan dikenakan biaya admin 10% (Nasabah diblok merah)
+            Siklus gadai {CYCLE_DAYS} hari. Pengingat muncul mulai H-{REMIND_BEFORE_DAYS} sebelum jatuh tempo, di setiap siklus perpanjangan.
           </p>
         </div>
+        <button
+          type="button"
+          onClick={load}
+          className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 cursor-pointer"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Muat Ulang
+        </button>
       </div>
 
-      {/* Banner Peraturan Notul */}
-      <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 flex items-start gap-3">
-        <div className="p-2 rounded-xl bg-rose-600 text-white shrink-0 shadow-xs">
-          <AlertTriangle className="w-5 h-5" />
-        </div>
-        <div className="space-y-1">
-          <h4 className="font-bold text-rose-950 text-sm">
-            Aturan Jatuh Tempo: Pembayaran Lewat 10 Hari Wajib Perpanjang & Dikenakan Admin 10%
-          </h4>
-          <p className="text-rose-800 leading-relaxed text-xs">
-            Nasabah yang telah lewat 10 hari <strong>DIBLOK MERAH</strong> di sistem. Kasir wajib menagihkan <strong>Biaya Admin Perpanjangan 10%</strong> dari pokok pinjaman untuk memperpanjang siklus akad selama 10 hari ke depan.
-          </p>
-        </div>
+      {/* Ringkasan */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {summary.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            onClick={() => setFilter(filter === s.key ? 'ALL' : s.key)}
+            className={`text-left rounded-2xl border bg-white p-4 transition-colors cursor-pointer ${
+              filter === s.key ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            <p className="text-xs text-slate-500">{s.label}</p>
+            <p className={`text-2xl font-extrabold ${s.color}`}>{counts[s.key]}</p>
+          </button>
+        ))}
       </div>
 
-      {/* Overdue Accounts Table - DIBLOK MERAH SEMUA */}
+      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs text-amber-900">
+        <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
+        <p>
+          Tiap perpanjangan +{CYCLE_DAYS} hari dengan biaya admin 10% dari pokok, maksimal {MAX_EXTENSIONS}x. Klik{' '}
+          <strong>WA Nasabah</strong> untuk mengirim pengingat, atau <strong>Proses</strong> untuk membuka transaksi dan memproses
+          perpanjangan/pelunasan.
+        </p>
+      </div>
+
       <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-700">
-            <thead className="bg-rose-100/70 text-rose-900 font-bold uppercase tracking-wider border-b border-rose-200">
+          <table className="data-table sticky-actions min-w-[1000px]">
+            <colgroup>
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '22%' }} />
+            </colgroup>
+            <thead>
               <tr>
-                <th className="px-6 py-3.5">No Transaksi</th>
-                <th className="px-6 py-3.5">Nasabah (Blok Merah)</th>
-                <th className="px-6 py-3.5">Barang Agunan & Plat</th>
-                <th className="px-6 py-3.5">Pokok Pinjaman</th>
-                <th className="px-6 py-3.5">Biaya Admin (10%)</th>
-                <th className="px-6 py-3.5">Keterlambatan</th>
-                <th className="px-6 py-3.5 text-right">Aksi Operasional</th>
+                <th>No Transaksi</th>
+                <th>Nasabah</th>
+                <th>Barang</th>
+                <th>Pokok / Admin 10%</th>
+                <th>Jatuh Tempo</th>
+                <th className="text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-rose-100">
-              {overdueItems.map((item) => (
-                <tr
-                  key={item.pawn_number}
-                  className="bg-rose-50/80 hover:bg-rose-100/90 border-l-4 border-l-rose-600 transition-colors text-rose-950 font-medium"
-                >
-                  <td className="px-6 py-4 font-mono font-bold text-rose-900">{item.pawn_number}</td>
-                  <td className="px-6 py-4">
-                    <div className="p-1.5 rounded-lg bg-rose-200/80 border border-rose-300 w-fit">
-                      <span className="font-black text-rose-950 block">{item.customer_name}</span>
-                      <span className="text-[11px] text-rose-800 font-mono">{item.phone}</span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 font-bold text-slate-900">{item.asset_name}</td>
-                  <td className="px-6 py-4 font-mono font-black text-slate-900">{formatIDR(item.principal)}</td>
-                  <td className="px-6 py-4 font-mono font-bold text-rose-800">
-                    {formatIDR(item.admin_extension_fee)}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white animate-pulse inline-block shadow-2xs">
-                      🔴 Telat {item.days_overdue} Hari
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.pawn.id} className={levelStyle[r.level].row}>
+                  <td>
+                    <span className="font-mono font-bold text-slate-900 block">{r.pawn.pawn_number}</span>
+                    <span className="text-[11px] text-slate-500">
+                      {currentPeriodLabel(r.pawn)}
+                      {r.extensionCount >= MAX_EXTENSIONS && <span className="ml-1 font-semibold text-rose-600">· wajib lunas</span>}
                     </span>
-                    <span className="block text-[10px] text-rose-700 mt-0.5">{item.bracket}</span>
                   </td>
-                  <td className="px-6 py-4 text-right space-x-2 whitespace-nowrap">
+                  <td>
+                    <span className="font-semibold text-slate-900 block">{r.pawn.customer?.full_name || '-'}</span>
+                    <span className="text-[11px] text-slate-500 font-mono">{r.pawn.customer?.phone || '-'}</span>
+                  </td>
+                  <td className="font-medium text-slate-800">{r.assetName}</td>
+                  <td className="font-mono">
+                    <span className="block font-semibold text-slate-900">{formatIDR(r.pawn.principal_amount)}</span>
+                    <span className="text-[11px] text-rose-700">{formatIDR(r.extensionFee)}</span>
+                  </td>
+                  <td>
+                    <span className="block text-slate-800">{formatDate(r.pawn.due_date)}</span>
+                    <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${levelStyle[r.level].badge}`}>
+                      {levelText(r)}
+                    </span>
+                  </td>
+                  <td className="text-right [&>*]:m-0.5">
                     <button
                       type="button"
-                      onClick={() => handleSendWA(item)}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                      disabled={!r.pawn.customer?.phone}
+                      onClick={() => openWhatsApp(r.pawn.customer?.phone || '', buildReminderMessage(r))}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <MessageCircle className="w-3.5 h-3.5 fill-white" />
-                      <span>WA Nasabah</span>
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      WA Nasabah
                     </button>
-
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedItem(item);
-                        setIsExtModalOpen(true);
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                      onClick={() => navigate(`/pawn-transactions/${r.pawn.id}`)}
+                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Perpanjang (Admin 10%)</span>
+                      Proses
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </td>
                 </tr>
               ))}
+              {!loading && shown.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
+                    <BellRing className="w-6 h-6 mx-auto mb-2 text-slate-300" />
+                    Tidak ada gadai yang perlu diingatkan saat ini.
+                  </td>
+                </tr>
+              )}
+              {loading && (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
+                    <CalendarClock className="w-6 h-6 mx-auto mb-2 text-slate-300 animate-pulse" />
+                    Memuat data jatuh tempo...
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </Card>
-
-      {/* Modal Proses Perpanjangan */}
-      <Modal isOpen={isExtModalOpen} onClose={() => setIsExtModalOpen(false)} title="Konfirmasi Perpanjangan Gadai (Admin 10%)">
-        <div className="space-y-4 text-xs font-sans text-slate-800">
-          <p className="text-slate-600">
-            Nasabah <strong className="text-rose-700 font-bold">{selectedItem?.customer_name}</strong> akan diperpanjang masa gadainya selama <strong>+10 Hari</strong> ke depan.
-          </p>
-
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <div className="flex justify-between">
-              <span>Pokok Pinjaman:</span>
-              <strong className="font-mono">{formatIDR(selectedItem?.principal || 0)}</strong>
-            </div>
-            <div className="flex justify-between text-rose-700 font-bold">
-              <span>Biaya Admin Perpanjangan (10%):</span>
-              <strong className="font-mono">{formatIDR(selectedItem?.admin_extension_fee || 0)}</strong>
-            </div>
-            <div className="flex justify-between border-t border-slate-200 pt-1 text-sm font-black text-slate-900">
-              <span>Total Dibayar Nasabah:</span>
-              <span className="font-mono text-emerald-700">
-                {formatIDR(selectedItem?.admin_extension_fee || 0)}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex justify-end space-x-3 pt-2">
-            <button
-              type="button"
-              onClick={() => setIsExtModalOpen(false)}
-              className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium hover:bg-slate-200 cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirmExtension}
-              className="bg-rose-600 hover:bg-rose-700 text-white px-5 py-2 rounded-xl text-xs font-bold cursor-pointer shadow-sm transition-colors"
-            >
-              Bayar & Perpanjang (+10 Hari)
-            </button>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 };

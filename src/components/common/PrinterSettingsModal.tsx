@@ -30,7 +30,7 @@ export const PrinterSettingsModal: React.FC<PrinterSettingsModalProps> = ({
     paperFormat: 'UGM_NCR_2PLY',
     autoPrintReceipt: true,
     printTwoCopies: true,
-    headerText: 'UNIT GADAI MANDIRI (UGM) - PUSAT GADAI SYARIAH',
+    headerText: 'USAHA GADAI MANDIRI (UGM) - PUSAT GADAI SYARIAH',
     footerText: 'Simpan nota ini sebagai tanda bukti hak milik & pengambilan agunan yang sah.',
   });
 

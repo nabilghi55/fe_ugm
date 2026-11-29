@@ -6,9 +6,16 @@ import { Modal } from '../components/ui/Modal';
 import { Badge } from '../components/ui/Badge';
 import { QRCodeView } from '../components/common/QRCodeView';
 import { UGMReceiptModal } from '../components/common/UGMReceiptModal';
+import { PeriodTimeline } from '../components/pawn/PeriodTimeline';
+import { fmtDate } from '../utils/periods';
+import { ScanNotaModal } from '../components/common/ScanNotaModal';
+import { PaymentReceiptModal } from '../components/common/PaymentReceiptModal';
+import { needsNotaPrint, unprintedPayments } from '../utils/printStatus';
 import { pawnApi } from '../services/endpoints';
-import { PawnTransaction, PaymentCalculation } from '../types';
+import { PawnTransaction, PaymentCalculation, Payment } from '../types';
 import { useAlert } from '../context/AlertContext';
+import { useAuthStore } from '../store/authStore';
+import { useRefreshOnActivate } from '../utils/dataSync';
 import { getAssetDisplayName } from '../utils/formatters';
 
 export const PawnDetail: React.FC = () => {
@@ -23,14 +30,36 @@ export const PawnDetail: React.FC = () => {
   const [isReleaseOpen, setIsReleaseOpen] = useState(false);
   const [isPinkPrintOpen, setIsPinkPrintOpen] = useState(false);
   const [isUGMReceiptOpen, setIsUGMReceiptOpen] = useState(false);
-  const [paymentType, setPaymentType] = useState<'INTEREST_PAYMENT' | 'EXTENSION_PAYMENT' | 'FULL_PAYOFF'>('EXTENSION_PAYMENT');
+  const [auctionOpen, setAuctionOpen] = useState(false);
+  const [auctionNote, setAuctionNote] = useState('');
+  const role = useAuthStore((st) => st.user?.role);
+  const canManageAuction = ['SUPER_ADMIN', 'ADMIN', 'MANAGER'].includes(role || '');
+
+  const handleAuction = async (action: 'MARK' | 'UNMARK') => {
+    if (!pawn) return;
+    setSubmitting(true);
+    try {
+      await pawnApi.auction(pawn.id, action, auctionNote);
+      setAuctionOpen(false);
+      setAuctionNote('');
+      await refreshSilently();
+      showSuccess(action === 'MARK' ? 'Transaksi ditandai SIAP LELANG.' : 'Tanda lelang dibatalkan, transaksi kembali berjalan.', 'Status Lelang');
+    } catch (err: any) {
+      showError(err.response?.data?.message || err.message, 'Gagal Mengubah Status Lelang');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  const [paymentReceipt, setPaymentReceipt] = useState<{ payment: Payment; autoPrint: boolean } | null>(null);
+  const [paymentType, setPaymentType] = useState<'EXTENSION_PAYMENT' | 'FULL_PAYOFF'>('EXTENSION_PAYMENT');
   const [paymentMethod, setPaymentMethod] = useState('CASH');
 
   // Release Form
   const [receiverName, setReceiverName] = useState('');
   const [receiverID, setReceiverID] = useState('');
   const [redemptionDocument, setRedemptionDocument] = useState('');
-  const [otpCode, setOtpCode] = useState('');
+  const [sbgCode, setSbgCode] = useState('');
+  const [sbgScanOpen, setSbgScanOpen] = useState(false);
   const [releaseChecks, setReleaseChecks] = useState({ identity: false, asset: false, document: false, custodyHandover: true });
   const [isPinkPaperBlocked, setIsPinkPaperBlocked] = useState(false);
   const [isProxyPickup, setIsProxyPickup] = useState(false);
@@ -56,19 +85,33 @@ export const PawnDetail: React.FC = () => {
     loadData();
   }, [id]);
 
+  // Tab dibuka lagi setelah ada perubahan di tab lain -> segarkan tanpa layar loading
+  useRefreshOnActivate(() => { refreshSilently().catch(() => {}); });
+
+  // Segarkan data tanpa layar loading (supaya modal nota tidak tertutup)
+  const refreshSilently = async () => {
+    if (!id) return;
+    const [pawnRes, calcRes] = await Promise.all([pawnApi.get(id), pawnApi.getPaymentCalc(id)]);
+    setPawn(pawnRes);
+    setCalc(calcRes);
+  };
+
   const handleProcessPayment = async () => {
     if (!pawn || !calc) return;
     setSubmitting(true);
     try {
-      let amount = calc.accrued_interest + calc.admin_fee;
-      if (paymentType === 'FULL_PAYOFF') {
-        amount = calc.total_payoff;
-      }
+      if (paymentType === 'EXTENSION_PAYMENT' && calc.extensions_left <= 0) return;
+      const amount = paymentType === 'FULL_PAYOFF' ? calc.total_payoff : calc.period_fee;
 
-      await pawnApi.processPayment(pawn.id, paymentType, amount, paymentMethod);
+      const payment = await pawnApi.processPayment(pawn.id, paymentType, amount, paymentMethod);
       setIsPaymentOpen(false);
-      showSuccess('Pembayaran transaksi gadai berhasil diproses dan dicatat!', 'Pembayaran Berhasil');
-      loadData();
+      // Ambil data terbaru dulu (jatuh tempo baru), baru buka & cetak bukti pembayaran
+      try {
+        await refreshSilently();
+      } catch {
+        /* tetap tampilkan bukti dengan data yang ada */
+      }
+      setPaymentReceipt({ payment, autoPrint: true });
     } catch (err: any) {
       showError(err.response?.data?.message || err.message, 'Gagal Memproses Pembayaran');
     } finally {
@@ -83,8 +126,8 @@ export const PawnDetail: React.FC = () => {
       return;
     }
     const checksComplete = releaseChecks.identity && releaseChecks.asset && releaseChecks.document && releaseChecks.custodyHandover;
-    if (!receiverName.trim() || !receiverID.trim() || !redemptionDocument.trim() || otpCode.trim().length < 4 || !checksComplete) {
-      showError('Lengkapi identitas penerima, kertas pink/token, OTP, dan seluruh checklist verifikasi.', 'Verifikasi Belum Lengkap');
+    if (!receiverName.trim() || !receiverID.trim() || !redemptionDocument.trim() || !sbgMatches || !checksComplete) {
+      showError('Lengkapi identitas penerima, kertas pink/token, nota SBG yang cocok, dan seluruh checklist verifikasi.', 'Verifikasi Belum Lengkap');
       return;
     }
     if (isProxyPickup && !proxyLetterNumber.trim()) {
@@ -98,14 +141,13 @@ export const PawnDetail: React.FC = () => {
         `Identity verified: YES (${isProxyPickup ? `KUASA - ${proxyLetterNumber}` : 'NASABAH ASLI'})`,
         'Asset scanned and matched: YES',
         'Custody chain handover: PETUGAS BERTUGAS SAAT INI (SAH)',
-        'Second-factor verification OTP: PASSED',
       ].join(' | ');
-      await pawnApi.releaseAsset(pawn.id, receiverName.trim(), receiverID.trim(), '', releaseNotes);
+      await pawnApi.releaseAsset(pawn.id, sbgCode, receiverName.trim(), receiverID.trim(), '', releaseNotes);
       setIsReleaseOpen(false);
       setReceiverName('');
       setReceiverID('');
       setRedemptionDocument('');
-      setOtpCode('');
+      setSbgCode('');
       setReleaseChecks({ identity: false, asset: false, document: false, custodyHandover: true });
       showSuccess('Barang agunan berhasil dilepaskan kepada penerima sah!', 'Pelepasan Barang Berhasil');
       loadData();
@@ -116,6 +158,11 @@ export const PawnDetail: React.FC = () => {
     }
   };
 
+  // Nota SBG yang dibawa nasabah harus milik transaksi ini (server juga mengecek ulang)
+  const expectedSbg = pawn ? `SBG-UGM-${pawn.pawn_number.replace('PWN-', '')}` : '';
+  const normSbg = sbgCode.trim().toUpperCase().replace(/\s+/g, '');
+  const sbgMatches = !!pawn && (normSbg === expectedSbg || normSbg === pawn.pawn_number || normSbg === `QR-${pawn.pawn_number}`);
+
   const formatIDR = (val: number) => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
   };
@@ -125,7 +172,7 @@ export const PawnDetail: React.FC = () => {
       && receiverName.trim()
       && receiverID.trim()
       && redemptionDocument.trim()
-      && otpCode.trim().length >= 4
+      && sbgMatches
       && releaseChecks.identity
       && releaseChecks.asset
       && releaseChecks.document
@@ -182,6 +229,33 @@ export const PawnDetail: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Pengingat cetak: nota SBG / bukti bayar yang belum dicetak */}
+      {(needsNotaPrint(pawn) || unprintedPayments(pawn).length > 0) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-3 text-xs text-orange-900">
+          <Printer className="h-4 w-4 text-orange-600" />
+          <span className="font-semibold">Belum dicetak:</span>
+          {needsNotaPrint(pawn) && (
+            <button
+              type="button"
+              onClick={() => setIsUGMReceiptOpen(true)}
+              className="rounded-lg bg-orange-600 px-3 py-1 font-semibold text-white hover:bg-orange-700 cursor-pointer"
+            >
+              Cetak Nota SBG
+            </button>
+          )}
+          {unprintedPayments(pawn).map((pay) => (
+            <button
+              key={pay.id}
+              type="button"
+              onClick={() => setPaymentReceipt({ payment: pay, autoPrint: false })}
+              className="rounded-lg bg-white border border-orange-300 px-3 py-1 font-semibold text-orange-800 hover:bg-orange-100 cursor-pointer"
+            >
+              Bukti Bayar {pay.payment_number}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Info Column 1 & 2 */}
@@ -329,39 +403,30 @@ export const PawnDetail: React.FC = () => {
             </Card>
           )}
 
-          {/* Syariah Ijarah & Payoff Calculation Engine */}
+          {/* Periode 10 hari & tagihan saat ini */}
           <Card className="space-y-4 bg-white border border-slate-200 shadow-sm">
-            <h3 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2 flex items-center justify-between">
-              <span>Rincian Ujrah (Biaya Titip), Admin & Total Pelunasan</span>
-              <Badge variant="success">Akad Rahn Syariah</Badge>
-            </h3>
-
+            <h3 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">Periode Gadai & Tagihan</h3>
             {calc && (
-              <div className="space-y-3 text-xs">
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">Pokok Pinjaman Qardh:</span>
-                    <span className="font-bold text-slate-800">{formatIDR(calc.outstanding_principal)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">Biaya Titip/Ijarah Berjalan:</span>
-                    <span className="font-bold text-emerald-700">{formatIDR(calc.accrued_interest)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">Biaya Administrasi Akad:</span>
-                    <span className="text-slate-800">{formatIDR(calc.admin_fee)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">Ta'widh (Kompensasi Keterlambatan Riil):</span>
-                    <span className="font-bold text-rose-600">{formatIDR(calc.penalty_fee)}</span>
-                  </div>
-                  <div className="flex justify-between border-t border-slate-200 pt-2 text-sm">
-                    <span className="font-bold text-slate-800">Total Pelunasan Tebus Unit:</span>
-                    <span className="font-extrabold text-emerald-700">{formatIDR(calc.total_payoff)}</span>
-                  </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                  <span className="block text-[10px] text-slate-500">Sisa pokok</span>
+                  <strong className="font-mono">{formatIDR(calc.outstanding_principal)}</strong>
+                </div>
+                <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                  <span className="block text-[10px] text-slate-500">Biaya admin per 10 hari</span>
+                  <strong className="font-mono">{formatIDR(calc.period_fee)}</strong>
+                </div>
+                <div className={`rounded-lg border p-2.5 ${calc.periods_behind > 0 ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'}`}>
+                  <span className="block text-[10px] text-slate-500">Periode lewat jatuh tempo</span>
+                  <strong>{calc.periods_behind > 0 ? `${calc.periods_behind} periode (telat ${calc.days_overdue} hari)` : 'Tidak ada'}</strong>
+                </div>
+                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5">
+                  <span className="block text-[10px] text-slate-500">Total pelunasan hari ini</span>
+                  <strong className="font-mono text-emerald-700">{formatIDR(calc.total_payoff)}</strong>
                 </div>
               </div>
             )}
+            <PeriodTimeline pawn={pawn} />
           </Card>
         </div>
 
@@ -370,17 +435,54 @@ export const PawnDetail: React.FC = () => {
           <Card className="space-y-4 bg-white border border-slate-200 shadow-sm">
             <h3 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">Aksi Pembayaran & Perpanjangan</h3>
 
-            {pawn.status === 'ACTIVE' || pawn.status === 'EXTENDED' || pawn.status === 'OVERDUE' ? (
+            {/* Status lelang */}
+            {pawn.status === 'AUCTION_READY' && (
+              <div className="space-y-2 rounded-xl border border-slate-900 bg-slate-900 p-3 text-xs text-white">
+                <p className="font-bold">SIAP LELANG</p>
+                <p className="text-white/80">
+                  Ditandai {pawn.auction_marked_at ? new Date(pawn.auction_marked_at).toLocaleDateString('id-ID') : ''}
+                  {pawn.auction_note ? ` · ${pawn.auction_note}` : ''}
+                </p>
+                <p className="text-white/70">Nasabah masih bisa menebus dengan pelunasan sebelum barang dilelang. Perpanjangan tidak tersedia.</p>
+                <div className="flex gap-2 pt-1">
+                  <button onClick={() => { setPaymentType('FULL_PAYOFF'); setIsPaymentOpen(true); }}
+                    className="flex-1 rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-white hover:bg-emerald-600 cursor-pointer">Pelunasan / Tebus</button>
+                  {canManageAuction && (
+                    <button onClick={() => handleAuction('UNMARK')} disabled={submitting}
+                      className="flex-1 rounded-lg bg-white/10 px-3 py-1.5 font-semibold text-white hover:bg-white/20 disabled:opacity-40 cursor-pointer">Batalkan Tanda Lelang</button>
+                  )}
+                </div>
+              </div>
+            )}
+            {calc?.auction_eligible && ['ACTIVE', 'EXTENDED', 'OVERDUE', 'DUE_SOON', 'DEFAULTED'].includes(pawn.status) && (
+              <div className="space-y-2 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
+                <p className="font-bold">Lewat batas akhir ({fmtDate(calc.final_deadline)})</p>
+                <p>Masa gadai + {calc.max_extensions}x perpanjangan sudah habis{calc.grace_days ? ` (termasuk tenggang ${calc.grace_days} hari)` : ''}. Barang dapat ditandai untuk dilelang.</p>
+                {canManageAuction ? (
+                  <button onClick={() => setAuctionOpen(true)}
+                    className="w-full rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800 cursor-pointer">Tandai Siap Lelang</button>
+                ) : (
+                  <p className="text-[11px] text-rose-700">Hubungi Admin / Manager untuk menandai lelang.</p>
+                )}
+              </div>
+            )}
+
+            {['ACTIVE', 'EXTENDED', 'OVERDUE', 'DUE_SOON'].includes(pawn.status) ? (
               <div className="space-y-3">
                 <button
                   onClick={() => {
                     setPaymentType('EXTENSION_PAYMENT');
                     setIsPaymentOpen(true);
                   }}
-                  className="w-full py-2.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold flex items-center justify-center space-x-2 hover:bg-teal-100 cursor-pointer transition-colors"
+                  disabled={(calc?.extensions_left ?? 1) <= 0}
+                  className="w-full py-2.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold flex items-center justify-center space-x-2 hover:bg-teal-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   <RefreshCw className="w-4 h-4 text-teal-600" />
-                  <span>Perpanjang Akad (Bayar Biaya Titip)</span>
+                  <span>
+                    {(calc?.extensions_left ?? 1) > 0
+                      ? `Perpanjang ${(calc?.extensions_used ?? 0) + 1}/${calc?.max_extensions ?? 3} (+10 hari)`
+                      : 'Batas 3x perpanjangan habis'}
+                  </span>
                 </button>
 
                 <button
@@ -401,7 +503,7 @@ export const PawnDetail: React.FC = () => {
                     <ShieldCheck className="h-4 w-4" />
                     Pembayaran sudah lunas
                   </div>
-                  <p className="leading-relaxed text-emerald-800">Barang belum otomatis keluar. Selesaikan verifikasi penerima, kertas pink/token, scan barang, dan OTP.</p>
+                  <p className="leading-relaxed text-emerald-800">Barang belum otomatis keluar. Selesaikan verifikasi penerima, kertas pink/token, scan barang, dan scan nota SBG nasabah.</p>
                 </div>
 
                 {/* Pink Paper Status & Protection Button */}
@@ -449,7 +551,7 @@ export const PawnDetail: React.FC = () => {
       </div>
 
       {/* Payment Modal */}
-      <Modal isOpen={isPaymentOpen} onClose={() => setIsPaymentOpen(false)} title="Proses Pembayaran / Perpanjangan">
+      <Modal isOpen={isPaymentOpen} onClose={() => setIsPaymentOpen(false)} title="Perpanjangan / Pelunasan">
         <div className="space-y-4">
           <div className="space-y-1">
             <label className="text-xs font-semibold text-slate-700">Jenis Pembayaran</label>
@@ -458,21 +560,47 @@ export const PawnDetail: React.FC = () => {
               onChange={(e: any) => setPaymentType(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
             >
-              <option value="EXTENSION_PAYMENT">EXTENSION (Perpanjang 30 Hari - Bayar Biaya Titip / Ijarah)</option>
-              <option value="FULL_PAYOFF">FULL PAYOFF (Pelunasan Total)</option>
+              <option value="EXTENSION_PAYMENT" disabled={(calc?.extensions_left || 0) <= 0}>
+                Perpanjangan {(calc?.extensions_used || 0) + 1} dari {calc?.max_extensions || 3} (+10 hari)
+                {(calc?.extensions_left || 0) <= 0 ? ' — batas habis' : ''}
+              </option>
+              <option value="FULL_PAYOFF">Pelunasan / Tebus Barang</option>
             </select>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex justify-between">
-            <span className="text-slate-600">Total Nominal Pembayaran:</span>
-            <span className="font-bold text-emerald-700">
-              {paymentType === 'FULL_PAYOFF' ? formatIDR(calc?.total_payoff || 0) : formatIDR((calc?.accrued_interest || 0) + (calc?.admin_fee || 0))}
+          {calc && paymentType === 'EXTENSION_PAYMENT' && (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+              <div className="flex justify-between"><span className="text-slate-600">Periode baru:</span>
+                <strong>{fmtDate(calc.next_period_start)} – {fmtDate(calc.next_period_end)}</strong></div>
+              <div className="flex justify-between"><span className="text-slate-600">Biaya admin 10% pokok:</span><strong className="font-mono">{formatIDR(calc.period_fee)}</strong></div>
+              <div className="flex justify-between text-slate-500"><span>Sisa kesempatan setelah ini:</span><span>{Math.max(calc.extensions_left - 1, 0)}x</span></div>
+              {calc.periods_behind > 1 && (
+                <p className="pt-1 text-[11px] font-semibold text-rose-600">
+                  Nasabah telat {calc.periods_behind} periode: setelah perpanjangan ini masih lewat jatuh tempo. Proses perpanjangan lagi atau pelunasan.
+                </p>
+              )}
+            </div>
+          )}
+          {calc && paymentType === 'FULL_PAYOFF' && (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+              <div className="flex justify-between"><span className="text-slate-600">Sisa pokok:</span><strong className="font-mono">{formatIDR(calc.outstanding_principal)}</strong></div>
+              {calc.periods_behind > 0 && (
+                <div className="flex justify-between text-rose-700"><span>Biaya admin {calc.periods_behind} periode telat:</span>
+                  <strong className="font-mono">{formatIDR(calc.periods_behind * calc.period_fee)}</strong></div>
+              )}
+            </div>
+          )}
+
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex justify-between">
+            <span className="text-slate-700 font-semibold">Total dibayar nasabah:</span>
+            <span className="font-mono font-bold text-emerald-700">
+              {paymentType === 'FULL_PAYOFF' ? formatIDR(calc?.total_payoff || 0) : formatIDR(calc?.period_fee || 0)}
             </span>
           </div>
 
           <div className="pt-2 flex justify-end space-x-3 border-t border-slate-100">
             <button onClick={() => setIsPaymentOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs cursor-pointer hover:bg-slate-200">Batal</button>
-            <button onClick={handleProcessPayment} disabled={submitting} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-semibold cursor-pointer shadow-sm transition-colors">
+            <button onClick={handleProcessPayment} disabled={submitting || (paymentType === 'EXTENSION_PAYMENT' && (calc?.extensions_left || 0) <= 0)} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-semibold cursor-pointer shadow-sm transition-colors">
               {submitting ? 'Memproses...' : 'Konfirmasi Pembayaran'}
             </button>
           </div>
@@ -552,18 +680,28 @@ export const PawnDetail: React.FC = () => {
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">OTP Verifikasi Nasabah Asli</label>
-              <div className="relative">
-                <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <label className="text-xs font-semibold text-slate-700">Nota SBG Nasabah (scan / ketik)</label>
+              <div className="flex gap-2">
                 <input
-                  type="password"
-                  inputMode="numeric"
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="••••••"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 font-mono text-xs tracking-[0.25em] text-slate-800 focus:border-emerald-500 focus:outline-none"
+                  type="text"
+                  value={sbgCode}
+                  onChange={(e) => setSbgCode(e.target.value.toUpperCase())}
+                  placeholder="SBG-UGM-..."
+                  className={`w-full rounded-xl border bg-slate-50 px-3 py-2 font-mono text-xs text-slate-800 focus:outline-none ${
+                    !sbgCode ? 'border-slate-200 focus:border-emerald-500' : sbgMatches ? 'border-emerald-400' : 'border-rose-400'
+                  }`}
                 />
+                <button type="button" onClick={() => setSbgScanOpen(true)} title="Scan QR nota dengan kamera"
+                  className="shrink-0 rounded-xl border border-emerald-300 bg-white px-3 text-emerald-700 hover:bg-emerald-50 cursor-pointer">
+                  <ScanLine className="h-4 w-4" />
+                </button>
               </div>
+              {sbgCode && (
+                <p className={`text-[11px] font-semibold ${sbgMatches ? 'text-emerald-700' : 'text-rose-600'}`}>
+                  {sbgMatches ? '✓ Nota cocok dengan transaksi ini' : '✗ Nota tidak cocok dengan transaksi ini'}
+                </p>
+              )}
+              <ScanNotaModal isOpen={sbgScanOpen} onClose={() => setSbgScanOpen(false)} onResult={setSbgCode} title="Scan Nota SBG Nasabah" />
             </div>
           </div>
 
@@ -615,7 +753,7 @@ export const PawnDetail: React.FC = () => {
                     AKAD RAHN SYARIAH
                   </span>
                 </div>
-                <h2 className="text-lg font-black text-slate-900 mt-1 tracking-tight">UNIT GADAI MANDIRI SYARIAH</h2>
+                <h2 className="text-lg font-black text-slate-900 mt-1 tracking-tight">USAHA GADAI MANDIRI SYARIAH</h2>
                 <p className="text-[11px] text-slate-600 mt-0.5">
                   {pawn.branch?.name || 'Cabang Nanggalo (Pusat Ops)'} · {pawn.branch?.address || 'Jl. Siteba No. 12, Nanggalo, Kota Padang'}
                 </p>
@@ -721,7 +859,7 @@ export const PawnDetail: React.FC = () => {
               <p>1. <strong>Kertas Pink Asli</strong> ini adalah tanda bukti hak milik dan hak serah-terima unit gadai yang sah dan berkekuatan hukum tetap.</p>
               <p>2. Penebusan unit wajib menyerahkan kembali lembar asli Kertas Pink ini serta menunjukkan KTP asli yang masih berlaku.</p>
               <p>3. Jika Kertas Pink ini <strong>HILANG</strong>, nasabah wajib segera mendatangi kantor cabang untuk mengaktifkan status <strong>BLOKIR</strong> guna mencegah penebusan tidak sah.</p>
-              <p>4. Penebusan oleh pihak ketiga (kuasa) wajib menyertakan <strong>Surat Kuasa Bermaterai Rp 10.000</strong> dan verifikasi OTP ke nomor HP nasabah asli.</p>
+              <p>4. Penebusan oleh pihak ketiga (kuasa) wajib menyertakan <strong>Surat Kuasa Bermaterai Rp 10.000</strong> dan membawa nota SBG asli milik nasabah.</p>
               <p>5. Akad tunduk pada ketentuan hukum Gadai Syariah Fatwa DSN-MUI & KUH Perdata Pasal 1150-1160.</p>
             </div>
 
@@ -739,7 +877,7 @@ export const PawnDetail: React.FC = () => {
 
               <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-white border border-pink-200">
                 <QRCodeView value={`KP-PDG-${pawn.pawn_number}`} size={80} label={`KP-PDG-${pawn.pawn_number.replace('PWN-', '')}`} />
-                <span className="text-[9px] text-slate-500 mt-1">Scan Verifikasi Keaslian SBG</span>
+                <span className="text-[9px] text-slate-500 mt-1">Scan untuk membuka transaksi</span>
               </div>
 
               <div className="space-y-10 min-w-[140px]">
@@ -783,6 +921,37 @@ export const PawnDetail: React.FC = () => {
         isOpen={isUGMReceiptOpen}
         onClose={() => setIsUGMReceiptOpen(false)}
         pawn={pawn}
+        onPrinted={() => pawnApi.markPrinted(pawn.id).then(refreshSilently).catch(console.error)}
+      />
+
+      {/* Tandai Siap Lelang */}
+      <Modal isOpen={auctionOpen} onClose={() => setAuctionOpen(false)} title="Tandai Siap Lelang" maxWidth="sm">
+        <div className="space-y-3 text-xs text-slate-800">
+          <p className="text-slate-600">
+            Transaksi <strong className="font-mono">{pawn.pawn_number}</strong> ({pawn.customer?.full_name}) akan ditandai <strong>SIAP LELANG</strong>.
+            Nasabah tetap bisa menebus dengan pelunasan selama barang belum dilelang. Tanda ini bisa dibatalkan.
+          </p>
+          <div className="space-y-1">
+            <label className="font-semibold text-slate-700">Alasan / catatan (wajib)</label>
+            <input value={auctionNote} onChange={(e) => setAuctionNote(e.target.value)} placeholder="mis. nasabah tidak bisa dihubungi setelah 3x perpanjangan"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setAuctionOpen(false)} className="rounded-xl bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer">Batal</button>
+            <button onClick={() => handleAuction('MARK')} disabled={!auctionNote.trim() || submitting}
+              className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:opacity-40 cursor-pointer">Tandai Siap Lelang</button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Bukti pembayaran: pakai data transaksi terbaru (jatuh tempo baru) */}
+      <PaymentReceiptModal
+        isOpen={!!paymentReceipt}
+        onClose={() => setPaymentReceipt(null)}
+        pawn={pawn}
+        payment={paymentReceipt ? pawn.payments?.find((p) => p.id === paymentReceipt.payment.id) || paymentReceipt.payment : null}
+        autoPrint={paymentReceipt?.autoPrint}
+        onPrinted={() => paymentReceipt && pawnApi.markPrinted(pawn.id, paymentReceipt.payment.id).then(refreshSilently).catch(console.error)}
       />
     </div>
   );
