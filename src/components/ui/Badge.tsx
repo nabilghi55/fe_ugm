@@ -7,16 +7,16 @@ interface BadgeProps {
 
 export const Badge: React.FC<BadgeProps> = ({ children, variant = 'default' }) => {
   const styles = {
-    default: 'bg-slate-100 text-slate-700 border-slate-200',
-    success: 'bg-emerald-50 text-emerald-800 border-emerald-200 font-semibold',
-    warning: 'bg-amber-50 text-amber-800 border-amber-200 font-semibold',
-    danger: 'bg-red-50 text-red-700 border-red-200 font-semibold',
-    info: 'bg-cyan-50 text-cyan-800 border-cyan-200 font-semibold',
-    purple: 'bg-slate-100 text-slate-700 border-slate-300 font-semibold',
+    default: 'bg-slate-100 text-slate-600',
+    success: 'bg-green-50 text-green-700',
+    warning: 'bg-amber-50 text-amber-700',
+    danger: 'bg-red-50 text-red-700',
+    info: 'bg-blue-50 text-blue-700',
+    purple: 'bg-slate-100 text-slate-600',
   };
 
   return (
-    <span className={`inline-flex items-center rounded px-2 py-1 text-[10px] font-medium uppercase tracking-[0.06em] border ${styles[variant]}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded px-2 py-0.5 text-[12px] font-medium ${styles[variant]}`}>
       {children}
     </span>
   );

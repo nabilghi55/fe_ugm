@@ -143,8 +143,8 @@ export const CameraCaptureModal: React.FC<Props> = ({ isOpen, onClose, mode, tit
 
   return (
     <Modal isOpen={isOpen} onClose={() => { stopRecording(); onClose(); }} title={title} maxWidth="xl">
-      <div className="space-y-3 text-xs text-slate-800">
-        <div className="relative overflow-hidden rounded-xl bg-slate-900 aspect-video">
+      <div className="space-y-3 text-[13px] text-slate-800">
+        <div className="relative overflow-hidden rounded-md bg-slate-900 aspect-video">
           {result ? (
             mode === 'photo' ? (
               <img src={result.url} alt="Hasil foto" className="h-full w-full object-contain" />
@@ -155,7 +155,7 @@ export const CameraCaptureModal: React.FC<Props> = ({ isOpen, onClose, mode, tit
             <video ref={videoRef} playsInline muted className={`h-full w-full object-cover ${facingMode === 'user' ? '-scale-x-100' : ''}`} />
           )}
           {recording && (
-            <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white">
+            <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-1 text-[12px] font-semibold text-white">
               <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> REC {mmss}
             </span>
           )}
@@ -169,23 +169,23 @@ export const CameraCaptureModal: React.FC<Props> = ({ isOpen, onClose, mode, tit
                 type="button"
                 disabled={recording}
                 onClick={() => setFacingMode((f) => (f === 'user' ? 'environment' : 'user'))}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 font-medium text-slate-700 hover:bg-slate-200 disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-3 py-2 font-medium text-slate-700 hover:bg-slate-200 disabled:opacity-40 cursor-pointer"
               >
                 <SwitchCamera className="h-4 w-4" /> Ganti kamera
               </button>
               {mode === 'photo' ? (
                 <button type="button" onClick={takePhoto} disabled={!!error}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
+                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-40 cursor-pointer">
                   <Camera className="h-4 w-4" /> Ambil Foto
                 </button>
               ) : recording ? (
                 <button type="button" onClick={stopRecording}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-5 py-2 font-semibold text-white hover:bg-rose-700 cursor-pointer">
+                  className="inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-5 py-2 font-semibold text-white hover:bg-rose-700 cursor-pointer">
                   <Square className="h-4 w-4 fill-white" /> Berhenti ({mmss})
                 </button>
               ) : (
                 <button type="button" onClick={startRecording} disabled={!!error}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-5 py-2 font-semibold text-white hover:bg-rose-700 disabled:opacity-40 cursor-pointer">
+                  className="inline-flex items-center gap-1.5 rounded-md bg-rose-600 px-5 py-2 font-semibold text-white hover:bg-rose-700 disabled:opacity-40 cursor-pointer">
                   <Circle className="h-4 w-4 fill-white" /> Mulai Rekam
                 </button>
               )}
@@ -193,17 +193,17 @@ export const CameraCaptureModal: React.FC<Props> = ({ isOpen, onClose, mode, tit
           ) : (
             <>
               <button type="button" onClick={retake}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 font-medium text-slate-700 hover:bg-slate-200 cursor-pointer">
+                className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-3 py-2 font-medium text-slate-700 hover:bg-slate-200 cursor-pointer">
                 <RefreshCw className="h-4 w-4" /> Ulangi
               </button>
               <button type="button" onClick={accept}
-                className="rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 cursor-pointer">
+                className="rounded-md bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 cursor-pointer">
                 Pakai {mode === 'photo' ? 'Foto' : 'Video'} Ini
               </button>
             </>
           )}
         </div>
-        {mode === 'video' && !result && <p className="text-[11px] text-slate-500">Maksimal {MAX_VIDEO_SECONDS / 60} menit. Suara ikut terekam.</p>}
+        {mode === 'video' && !result && <p className="text-[12px] text-slate-500">Maksimal {MAX_VIDEO_SECONDS / 60} menit. Suara ikut terekam.</p>}
       </div>
     </Modal>
   );

@@ -46,8 +46,8 @@ export const useNikDuplicate = (nik: string, enabled = true) => {
 };
 
 const inputCls =
-  'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-emerald-500 disabled:opacity-60';
-const labelCls = 'text-xs font-semibold text-slate-700';
+  'w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-2 text-[13px] text-slate-900 focus:outline-none focus:border-blue-500 disabled:opacity-60';
+const labelCls = 'text-[13px] font-semibold text-slate-700';
 
 interface Props {
   value: NewCustomerData;
@@ -67,11 +67,11 @@ export const NewCustomerFields: React.FC<Props> = ({ value: v, onChange, disable
           onChange={(e) => onChange({ nik: e.target.value.replace(/\D/g, '') })} placeholder="1371xxxxxxxxxxxx" className={inputCls} />
         {nikMatch && (
           onUseExisting ? (
-            <button type="button" onClick={() => onUseExisting(nikMatch)} className="text-[11px] font-semibold text-amber-700 hover:underline cursor-pointer">
+            <button type="button" onClick={() => onUseExisting(nikMatch)} className="text-[12px] font-semibold text-amber-700 hover:underline cursor-pointer">
               NIK ini sudah terdaftar atas nama {nikMatch.full_name}. Klik untuk pakai nasabah ini →
             </button>
           ) : (
-            <p className="text-[11px] font-semibold text-amber-700">NIK ini sudah terdaftar atas nama {nikMatch.full_name} ({nikMatch.customer_code}).</p>
+            <p className="text-[12px] font-semibold text-amber-700">NIK ini sudah terdaftar atas nama {nikMatch.full_name} ({nikMatch.customer_code}).</p>
           )
         )}
       </div>

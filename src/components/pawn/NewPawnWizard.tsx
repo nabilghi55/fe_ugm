@@ -34,8 +34,8 @@ const isGoldCat = (name = '') => /emas|gold|perhiasan/i.test(name);
 const SEVERITY: Record<string, number> = { GOOD: 0, FAIR: 1, POOR: 2, BROKEN: 3 };
 
 const inputCls =
-  'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-emerald-500';
-const labelCls = 'text-xs font-semibold text-slate-700';
+  'w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-2 text-[13px] text-slate-900 focus:outline-none focus:border-blue-500';
+const labelCls = 'text-[13px] font-semibold text-slate-700';
 
 export const NewPawnWizard: React.FC<Props> = ({
   isOpen, onClose, customers, onCustomerCreated, onCreated, onError,
@@ -320,7 +320,7 @@ export const NewPawnWizard: React.FC<Props> = ({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Gadai Baru" maxWidth="4xl">
-      <div className="space-y-5 text-xs text-slate-800">
+      <div className="space-y-5 text-[13px] text-slate-800">
         {/* Indikator langkah */}
         <div className="flex items-center gap-2">
           {steps.map((s, i) => {
@@ -333,17 +333,17 @@ export const NewPawnWizard: React.FC<Props> = ({
                   type="button"
                   disabled={!canGoTo(s.n) || submitting}
                   onClick={() => setStep(s.n)}
-                  className={`flex items-center gap-2 rounded-xl px-3 py-2 font-semibold transition-colors disabled:cursor-not-allowed ${
-                    active ? 'bg-emerald-600 text-white' : done ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500'
+                  className={`flex items-center gap-2 rounded-md px-3 py-2 font-semibold transition-colors disabled:cursor-not-allowed ${
+                    active ? 'bg-blue-600 text-white' : done ? 'bg-blue-50 text-blue-800 hover:bg-blue-100' : 'bg-slate-100 text-slate-500'
                   }`}
                 >
-                  <span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] ${active ? 'bg-white/25' : done ? 'bg-emerald-600 text-white' : 'bg-white'}`}>
+                  <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${active ? 'bg-white/25' : done ? 'bg-blue-600 text-white' : 'bg-white'}`}>
                     {done ? <Check className="h-3 w-3" /> : s.n}
                   </span>
                   <Icon className="h-3.5 w-3.5 hidden sm:block" />
                   <span>{s.label}</span>
                 </button>
-                {i < steps.length - 1 && <div className={`h-px flex-1 ${step > s.n ? 'bg-emerald-400' : 'bg-slate-200'}`} />}
+                {i < steps.length - 1 && <div className={`h-px flex-1 ${step > s.n ? 'bg-blue-400' : 'bg-slate-200'}`} />}
               </React.Fragment>
             );
           })}
@@ -353,7 +353,7 @@ export const NewPawnWizard: React.FC<Props> = ({
         {step === 1 && (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="inline-flex rounded-xl bg-slate-100 p-1">
+              <div className="inline-flex rounded-md bg-slate-100 p-1">
                 {(['existing', 'new'] as const).map((m) => (
                   <button
                     key={m}
@@ -361,7 +361,7 @@ export const NewPawnWizard: React.FC<Props> = ({
                     disabled={!!createdCustomerId}
                     onClick={() => setCustMode(m)}
                     className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold ${
-                      custMode === m ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                      custMode === m ? 'bg-white text-slate-900' : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
                     {m === 'existing' ? <Users className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
@@ -373,7 +373,7 @@ export const NewPawnWizard: React.FC<Props> = ({
             </div>
 
             {createdCustomerId && (
-              <p className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800">
+              <p className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-blue-800">
                 Nasabah <strong>{fullName}</strong> sudah tersimpan. Lanjutkan ke langkah berikutnya.
               </p>
             )}
@@ -392,7 +392,7 @@ export const NewPawnWizard: React.FC<Props> = ({
                     <strong>Perhatian: nasabah berstatus PERINGATAN.</strong> {selectedCustomer.risk_note && `Alasan: ${selectedCustomer.risk_note}. `}Transaksi tetap bisa dilanjutkan.
                   </p>
                 )}
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[12px] text-slate-500">
                   Belum terdaftar? Pilih <strong>Nasabah Baru</strong> di atas, tidak perlu pindah menu.
                 </p>
               </div>
@@ -412,7 +412,7 @@ export const NewPawnWizard: React.FC<Props> = ({
         {step === 2 && (
           <div className="space-y-4">
             {createdAssetId && (
-              <p className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800">
+              <p className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-blue-800">
                 Data barang sudah tersimpan. Perubahan di langkah ini tidak akan dikirim ulang.
               </p>
             )}
@@ -452,7 +452,7 @@ export const NewPawnWizard: React.FC<Props> = ({
                 <div className="space-y-1">
                   <label className={`${labelCls} flex items-center gap-1`}><Car className="h-3.5 w-3.5 text-rose-600" /> Nomor Plat</label>
                   <input value={plate} onChange={(e) => setPlate(e.target.value.toUpperCase())} placeholder="BA 1234 XY"
-                    className={`${inputCls} font-mono font-bold tracking-wider uppercase`} />
+                    className={`${inputCls} tabular-nums font-semibold tracking-wider uppercase`} />
                 </div>
               ) : (
                 <div className="space-y-1">
@@ -481,47 +481,47 @@ export const NewPawnWizard: React.FC<Props> = ({
         {step === 3 && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-xl border border-slate-200 p-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Nasabah</span>
+              <div className="rounded-md border border-slate-200 p-3">
+                <span className="text-[11px] font-semibold text-slate-400">Nasabah</span>
                 <p className="font-semibold text-slate-900">{custMode === 'existing' ? selectedCustomer?.full_name : fullName}</p>
-                <p className="text-[11px] text-slate-500 font-mono">
+                <p className="text-[12px] text-slate-500 tabular-nums">
                   NIK {custMode === 'existing' ? selectedCustomer?.nik : nik} · {custMode === 'existing' ? selectedCustomer?.phone : phone}
                 </p>
               </div>
-              <div className="rounded-xl border border-slate-200 p-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Barang</span>
+              <div className="rounded-md border border-slate-200 p-3">
+                <span className="text-[11px] font-semibold text-slate-400">Barang</span>
                 <p className="font-semibold text-slate-900">{brand} {model} {variant && <span className="font-normal text-slate-500">({variant})</span>}</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[12px] text-slate-500">
                   {category?.name}{isVehicle && plate ? ` · ${plate}` : ''} · {assetPhotos.length} foto{videoFile ? ' · 1 video' : ''}
                 </p>
               </div>
             </div>
 
             {/* ---- Taksiran Penaksir (dibantu marketplace) ---- */}
-            <div className="rounded-xl border border-slate-200 p-3 space-y-3">
+            <div className="rounded-md border border-slate-200 p-3 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-slate-800">Taksiran Penaksir</span>
                 <a href={getFacebookMarketplaceUrl(brand, model)} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100">
+                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-[12px] font-semibold text-blue-700 hover:bg-blue-100">
                   Cek harga {brand} {model} di Facebook Marketplace <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
 
               {suggestions.length > 0 && (
                 <div className="space-y-1">
-                  <span className="text-[11px] text-slate-500">Perkiraan dari katalog internal (klik untuk dipakai sebagai referensi, selalu cek ulang):</span>
+                  <span className="text-[12px] text-slate-500">Perkiraan dari katalog internal (klik untuk dipakai sebagai referensi, selalu cek ulang):</span>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {suggestions.slice(0, 3).map((item: any, idx: number) => (
                       <button key={idx} type="button" onClick={() => applySuggestion(item)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left hover:border-emerald-400 cursor-pointer">
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left hover:border-blue-400 cursor-pointer">
                         <span className="block font-semibold text-slate-900 truncate">{item.brand} {item.model}</span>
-                        <span className="block text-[11px] text-slate-500">± {formatIDR(item.fbMarketplaceRange?.avgPrice || item.marketPrice)}</span>
+                        <span className="block text-[12px] text-slate-500">± {formatIDR(item.fbMarketplaceRange?.avgPrice || item.marketPrice)}</span>
                       </button>
                     ))}
                   </div>
                 </div>
               )}
-              {appliedEstimate && <p className="text-[11px] text-emerald-700">✓ {appliedEstimate}</p>}
+              {appliedEstimate && <p className="text-[12px] text-blue-700">{appliedEstimate}</p>}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -532,22 +532,22 @@ export const NewPawnWizard: React.FC<Props> = ({
                       setMarketRef(v);
                       setAppraiserPrice(roundDown10k(v * (1 + conditionAdj / 100)));
                     }}
-                    className={`${inputCls} font-mono`} />
-                  <span className="text-[11px] text-slate-500">{marketRef ? formatIDR(marketRef) : 'Opsional, sebagai acuan'}</span>
+                    className={`${inputCls} tabular-nums`} />
+                  <span className="text-[12px] text-slate-500">{marketRef ? formatIDR(marketRef) : 'Opsional, sebagai acuan'}</span>
                 </div>
                 <div className="space-y-1">
                   <label className={labelCls}>Penyesuaian Kondisi</label>
                   <div className="grid grid-cols-6 gap-1">
                     {[0, -5, -10, -15, -20, -30].map((a) => (
                       <button key={a} type="button" onClick={() => applyCondition(a)}
-                        className={`rounded-lg border py-1.5 text-[11px] font-semibold cursor-pointer ${
-                          conditionAdj === a ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        className={`rounded-lg border py-1.5 text-[12px] font-semibold cursor-pointer ${
+                          conditionAdj === a ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                         }`}>
                         {a}%
                       </button>
                     ))}
                   </div>
-                  <span className="text-[11px] text-slate-500">Potong dari referensi sesuai kondisi barang</span>
+                  <span className="text-[12px] text-slate-500">Potong dari referensi sesuai kondisi barang</span>
                 </div>
               </div>
 
@@ -556,8 +556,8 @@ export const NewPawnWizard: React.FC<Props> = ({
                   <label className={labelCls}>Harga Taksiran Final (Rp) <span className="text-rose-600">*</span></label>
                   <input type="number" value={appraiserPrice || ''} placeholder="Diputuskan penaksir"
                     onChange={(e) => setAppraiserPrice(Number(e.target.value))}
-                    className={`${inputCls} font-mono font-bold text-slate-900`} />
-                  <span className="text-[11px] text-slate-500">{formatIDR(appraiserPrice)}</span>
+                    className={`${inputCls} tabular-nums font-semibold text-slate-900`} />
+                  <span className="text-[12px] text-slate-500">{formatIDR(appraiserPrice)}</span>
                 </div>
                 <div className="space-y-1">
                   <label className={labelCls}>Catatan Penaksir</label>
@@ -568,7 +568,7 @@ export const NewPawnWizard: React.FC<Props> = ({
 
               <div className="flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
                 <span className="text-slate-600">Plafon pinjaman = taksiran × LTV <strong>{ltv}%</strong></span>
-                <span className="font-mono font-bold text-slate-900">{formatIDR(maxLoan)}</span>
+                <span className="tabular-nums font-semibold text-slate-900">{formatIDR(maxLoan)}</span>
               </div>
             </div>
 
@@ -578,11 +578,11 @@ export const NewPawnWizard: React.FC<Props> = ({
                 <label className={labelCls}>Pokok Pinjaman (Rp)</label>
                 <input type="number" value={principal || ''}
                   onChange={(e) => { setPrincipalManual(true); applyPrincipal(Number(e.target.value)); }}
-                  placeholder="0" className={`${inputCls} font-mono font-bold ${principal > maxLoan ? 'text-rose-700 border-rose-300' : 'text-emerald-800'}`} />
-                <span className="text-[11px] text-slate-500">
+                  placeholder="0" className={`${inputCls} tabular-nums font-semibold ${principal > maxLoan ? 'text-rose-700 border-rose-300' : 'text-blue-800'}`} />
+                <span className="text-[12px] text-slate-500">
                   {formatIDR(principal)} · maks {formatIDR(maxLoan)}
                   {principalManual && principal !== maxLoan && (
-                    <button type="button" onClick={() => setPrincipalManual(false)} className="ml-1 font-semibold text-emerald-700 hover:underline cursor-pointer">
+                    <button type="button" onClick={() => setPrincipalManual(false)} className="ml-1 font-semibold text-blue-700 hover:underline cursor-pointer">
                       pakai plafon
                     </button>
                   )}
@@ -591,8 +591,8 @@ export const NewPawnWizard: React.FC<Props> = ({
               <div className="space-y-1">
                 <label className={labelCls}>Jatuh Tempo (hari)</label>
                 <div className="flex items-center gap-2">
-                  <input type="number" value={tenorDays} onChange={(e) => setTenorDays(Number(e.target.value))} className={`${inputCls} w-24 text-center font-bold`} />
-                  <span className="text-[11px] text-slate-500">Siklus standar 10 hari dari tanggal akad</span>
+                  <input type="number" value={tenorDays} onChange={(e) => setTenorDays(Number(e.target.value))} className={`${inputCls} w-24 text-center font-semibold`} />
+                  <span className="text-[12px] text-slate-500">Siklus standar 10 hari dari tanggal akad</span>
                 </div>
               </div>
             </div>
@@ -608,20 +608,20 @@ export const NewPawnWizard: React.FC<Props> = ({
                 <label className={labelCls}>Biaya Admin (Rp)</label>
                 <input type="number" value={adminFee}
                   onChange={(e) => { const v = Number(e.target.value); setAdminFee(v); if (principal > 0) setAdminPercent(Number(((v / principal) * 100).toFixed(1))); }}
-                  className={`${inputCls} font-mono`} />
+                  className={`${inputCls} tabular-nums`} />
               </div>
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[12px] text-slate-500">
               Biaya admin di atas berlaku untuk <strong>10 hari pertama</strong> (dipotong saat pencairan). Tiap perpanjangan +10 hari dikenakan biaya admin yang sama
               (<strong className="text-slate-700">{formatIDR(adminFee)}</strong>), maksimal 3x perpanjangan.
             </p>
 
-            <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <div className="flex items-center justify-between rounded-md border border-blue-200 bg-blue-50 p-3">
               <div>
-                <span className="block text-[10px] font-bold uppercase text-slate-600">Total Pencairan Bersih</span>
-                <span className="font-mono text-base font-black text-emerald-800">{formatIDR(principal - adminFee)}</span>
+                <span className="block text-[11px] font-medium text-slate-600">Diterima nasabah</span>
+                <span className="tabular-nums text-base font-semibold text-blue-800">{formatIDR(principal - adminFee)}</span>
               </div>
-              <div className="text-right text-[11px] text-slate-500">
+              <div className="text-right text-[12px] text-slate-500">
                 <span className="block">Pokok: {formatIDR(principal)}</span>
                 <span className="block">Admin: -{formatIDR(adminFee)}</span>
               </div>
@@ -631,27 +631,27 @@ export const NewPawnWizard: React.FC<Props> = ({
 
         {/* Navigasi */}
         <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-          <span className="text-[11px] text-amber-700 font-medium min-h-[1em]">{submitting ? progress : currentError || ''}</span>
+          <span className="text-[12px] text-amber-700 font-medium min-h-[1em]">{submitting ? progress : currentError || ''}</span>
           <div className="flex items-center gap-2">
             {step > 1 ? (
               <button type="button" disabled={submitting} onClick={() => setStep((step - 1) as Step)}
-                className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer">
+                className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer">
                 <ChevronLeft className="h-3.5 w-3.5" /> Kembali
               </button>
             ) : (
-              <button type="button" onClick={onClose} className="rounded-xl bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer">
+              <button type="button" onClick={onClose} className="rounded-md bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer">
                 Batal
               </button>
             )}
             {step < 3 ? (
               <button type="button" disabled={!!currentError} onClick={() => setStep((step + 1) as Step)}
-                className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
                 Lanjut <ChevronRight className="h-3.5 w-3.5" />
               </button>
             ) : (
               <button type="button" disabled={!!currentError || submitting} onClick={handleSubmit}
-                className="rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
-                {submitting ? 'Memproses...' : 'Submit Pengajuan Gadai'}
+                className="rounded-md bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                {submitting ? 'Memproses...' : 'Simpan gadai'}
               </button>
             )}
           </div>

@@ -96,7 +96,7 @@ export const DynamicChecklist: React.FC<Props> = ({ items, onChange, categoryNam
   };
 
   const statusOptions: { value: ChecklistItem['status']; label: string; color: string }[] = [
-    { value: 'GOOD', label: 'Baik', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+    { value: 'GOOD', label: 'Baik', color: 'text-blue-700 bg-blue-50 border-blue-200' },
     { value: 'FAIR', label: 'Cukup', color: 'text-sky-700 bg-sky-50 border-sky-200' },
     { value: 'POOR', label: 'Kurang', color: 'text-amber-700 bg-amber-50 border-amber-200' },
     { value: 'BROKEN', label: 'Rusak', color: 'text-rose-700 bg-rose-50 border-rose-200' },
@@ -105,11 +105,11 @@ export const DynamicChecklist: React.FC<Props> = ({ items, onChange, categoryNam
   return (
     <div className="space-y-2">
       <div className="flex items-end justify-between">
-        <label className="text-xs font-semibold text-slate-700">Checklist Kondisi Barang</label>
+        <label className="text-[13px] font-semibold text-slate-700">Checklist Kondisi Barang</label>
         <button
           type="button"
           onClick={() => onChange(getCategoryPreset(categoryName))}
-          className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-emerald-700 cursor-pointer"
+          className="inline-flex items-center gap-1 text-[12px] text-slate-500 hover:text-blue-700 cursor-pointer"
           title="Kembalikan ke daftar standar kategori ini"
         >
           <RotateCcw className="w-3 h-3" />
@@ -117,19 +117,19 @@ export const DynamicChecklist: React.FC<Props> = ({ items, onChange, categoryNam
         </button>
       </div>
 
-      <div className="rounded-xl border border-slate-200 divide-y divide-slate-100">
+      <div className="rounded-md border border-slate-200 divide-y divide-slate-100">
         {items.length === 0 && (
-          <p className="px-3 py-3 text-xs text-slate-400 text-center">Belum ada poin pemeriksaan.</p>
+          <p className="px-3 py-3 text-[13px] text-slate-400 text-center">Belum ada poin pemeriksaan.</p>
         )}
         {items.map((item, idx) => {
           const current = statusOptions.find((o) => o.value === item.status) ?? statusOptions[0];
           return (
             <div key={idx} className="group grid grid-cols-1 md:grid-cols-[1fr_7rem_1fr_1.5rem] items-center gap-2 px-3 py-2">
-              <span className="text-xs text-slate-800">{item.item_name}</span>
+              <span className="text-[13px] text-slate-800">{item.item_name}</span>
               <select
                 value={item.status}
                 onChange={(e) => updateItem(idx, { status: e.target.value as ChecklistItem['status'] })}
-                className={`w-full rounded-lg border px-2 py-1 text-xs font-semibold cursor-pointer focus:outline-none ${current.color}`}
+                className={`w-full rounded-lg border px-2 py-1 text-[13px] font-semibold cursor-pointer focus:outline-none ${current.color}`}
               >
                 {statusOptions.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -140,7 +140,7 @@ export const DynamicChecklist: React.FC<Props> = ({ items, onChange, categoryNam
                 placeholder="Catatan (opsional)"
                 value={item.notes}
                 onChange={(e) => updateItem(idx, { notes: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-[13px] text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500"
               />
               <button
                 type="button"
@@ -168,10 +168,10 @@ export const DynamicChecklist: React.FC<Props> = ({ items, onChange, categoryNam
               }
             }}
             placeholder="Tambah poin lain, lalu tekan Enter"
-            className="flex-1 bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
+            className="flex-1 bg-transparent text-[13px] text-slate-800 placeholder-slate-400 focus:outline-none"
           />
           {newItemName.trim() && (
-            <button type="button" onClick={handleAddItem} className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer">
+            <button type="button" onClick={handleAddItem} className="text-[13px] font-semibold text-blue-700 hover:text-blue-800 cursor-pointer">
               Tambah
             </button>
           )}

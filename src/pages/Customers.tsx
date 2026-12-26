@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { UserPlus, Search, ArrowRight } from 'lucide-react';
+import { UserPlus, Search } from 'lucide-react';
 import { NewCustomerFields, NewCustomerData, EMPTY_CUSTOMER, useNikDuplicate, validateNewCustomer } from '../components/customer/NewCustomerFields';
 import { RiskBadge } from '../components/common/RiskBadge';
 import { Card } from '../components/ui/Card';
@@ -111,46 +111,33 @@ export const Customers: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in font-sans">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Manajemen Nasabah</h1>
-          <p className="text-xs text-slate-500">Registrasi nasabah baru, verifikasi identitas NIK, dan dokumentasi KTP</p>
+          <h1 className="page-title">Nasabah</h1>
+          <p className="text-[13px] text-slate-500">Nasabah berstatus blacklist tidak bisa mengajukan gadai baru.</p>
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl flex items-center space-x-2 text-xs font-semibold cursor-pointer shadow-sm transition-colors"
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-md flex items-center space-x-2 text-[13px] font-semibold cursor-pointer transition-colors"
         >
           <UserPlus className="w-4 h-4" />
-          <span>Registrasi Nasabah Baru</span>
+          <span>Tambah nasabah</span>
         </button>
       </div>
 
-      <Card className="p-4 flex items-center space-x-3 bg-white border border-slate-200 shadow-sm">
+      <Card className="p-4 flex items-center space-x-3 bg-white border border-slate-200">
         <Search className="w-4 h-4 text-slate-400" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Cari berdasarkan Nama, NIK, Kode Nasabah, atau Nomor HP..."
-          className="w-full bg-transparent border-none text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
+          className="w-full bg-transparent border-none text-[13px] text-slate-800 placeholder-slate-400 focus:outline-none"
         />
       </Card>
 
-      {/* Risk & Legal Alert Banner */}
-      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 flex items-start gap-3">
-        <div className="rounded-lg bg-amber-100 p-1.5 text-amber-700 flex-shrink-0 font-bold text-xs">
-          HUKUM
-        </div>
-        <div className="space-y-0.5">
-          <p className="font-semibold text-amber-950">Status Risiko & Blacklist Nasabah</p>
-          <p className="text-amber-800/90 leading-relaxed text-[11px]">
-            Nasabah berstatus <strong>BLACKLIST</strong> otomatis diblokir dari pengajuan gadai baru (mis. barang curian, sengketa kepemilikan, macet berulang). Status <strong>PERINGATAN</strong> tetap boleh gadai namun petugas akan diberi peringatan. Status diatur Admin / Manager di halaman Detail Nasabah.
-          </p>
-        </div>
-      </div>
-
-      <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
+      <Card className="overflow-hidden p-0 bg-white border border-slate-200">
         <div className="overflow-x-auto">
           <table className="data-table min-w-[900px]">
             <colgroup>
@@ -176,12 +163,12 @@ export const Customers: React.FC = () => {
                 return (
                   <tr key={c.id}>
                     <td>
-                      <span className="font-mono font-bold text-emerald-700 block truncate" title={c.customer_code}>{c.customer_code}</span>
-                      <span className="text-[11px] text-slate-400 font-mono">{c.nik}</span>
+                      <span className="block truncate font-medium text-slate-900" title={c.customer_code}>{c.customer_code}</span>
+                      <span className="text-[12px] text-slate-400 tabular-nums">{c.nik}</span>
                     </td>
                     <td className="font-semibold text-slate-800">
                       <div className="truncate" title={c.full_name}>{c.full_name}</div>
-                      <div className="text-[11px] text-slate-400 font-normal">{c.occupation || 'Wiraswasta'}</div>
+                      <div className="text-[12px] text-slate-400 font-normal">{c.occupation || '-'}</div>
                     </td>
                     <td className="text-slate-700 font-medium">{c.phone}</td>
                     <td>
@@ -189,15 +176,15 @@ export const Customers: React.FC = () => {
                     </td>
                     <td>
                       <Badge variant={c.documents?.some((d) => d.document_type === 'KTP') ? 'success' : 'warning'}>
-                        {c.documents?.some((d) => d.document_type === 'KTP') ? 'KTP TERUNGGAH' : 'BELUM UNGGAH KTP'}
+                        {c.documents?.some((d) => d.document_type === 'KTP') ? 'Ada KTP' : 'Belum ada KTP'}
                       </Badge>
                     </td>
                     <td className="text-center">
                       <button
                         onClick={() => navigate(`/customers/${c.id}`)}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-medium cursor-pointer transition-colors border border-emerald-200"
+                        className="btn btn-secondary h-8 px-3"
                       >
-                        Detail <ArrowRight className="w-3.5 h-3.5 inline ml-1 text-emerald-600" />
+                        Detail
                       </button>
                     </td>
                   </tr>
@@ -205,7 +192,7 @@ export const Customers: React.FC = () => {
               })}
               {customers.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400 text-[13px]">
                     Belum ada data nasabah. Klik tombol di atas untuk mendaftar.
                   </td>
                 </tr>
@@ -218,29 +205,29 @@ export const Customers: React.FC = () => {
 
       {/* Form Modal */}
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Registrasi Nasabah Baru" maxWidth="4xl">
-        <form onSubmit={handleCreateCustomer} className="space-y-5 text-xs text-slate-800">
+        <form onSubmit={handleCreateCustomer} className="space-y-5 text-[13px] text-slate-800">
           <NewCustomerFields
             value={form}
             onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
             disabled={submitting}
             nikMatch={nikMatch}
           />
-          <p className="text-[11px] text-slate-500">Foto barang &amp; video diunggah saat membuat Gadai Baru (langkah Barang).</p>
+          <p className="text-[12px] text-slate-500">Foto barang &amp; video diunggah saat membuat Gadai Baru (langkah Barang).</p>
 
           <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-            <span className="text-[11px] font-medium text-amber-700 min-h-[1em]">{submitting ? 'Menyimpan nasabah...' : formError}</span>
+            <span className="text-[12px] font-medium text-amber-700 min-h-[1em]">{submitting ? 'Menyimpan nasabah...' : formError}</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="rounded-xl bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer"
+                className="rounded-md bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={!!formError || submitting}
-                className="rounded-xl bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-md bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 {submitting ? 'Menyimpan...' : 'Simpan Nasabah'}
               </button>

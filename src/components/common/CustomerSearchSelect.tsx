@@ -96,14 +96,14 @@ export const CustomerSearchSelect: React.FC<Props> = ({ customers, value, onChan
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="w-full flex items-center justify-between gap-2 bg-emerald-50/60 border border-emerald-300 rounded-xl px-3 py-2 text-left cursor-pointer"
+          className="w-full flex items-center justify-between gap-2 bg-blue-50/60 border border-blue-300 rounded-md px-3 py-2 text-left cursor-pointer"
         >
           <span className="min-w-0">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 truncate">
+            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 truncate">
               {selected.full_name}
               {selected.risk_status && selected.risk_status !== 'LANCAR' && <RiskBadge status={selected.risk_status} note={selected.risk_note} />}
             </span>
-            <span className="block text-[11px] text-slate-500 font-mono truncate">
+            <span className="block text-[12px] text-slate-500 tabular-nums truncate">
               {selected.customer_code} · NIK {selected.nik} · {selected.phone}
             </span>
           </span>
@@ -121,7 +121,7 @@ export const CustomerSearchSelect: React.FC<Props> = ({ customers, value, onChan
           </span>
         </button>
       ) : (
-        <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus-within:border-emerald-500">
+        <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 focus-within:border-blue-500">
           <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <input
             type="text"
@@ -134,13 +134,13 @@ export const CustomerSearchSelect: React.FC<Props> = ({ customers, value, onChan
             onFocus={() => setOpen(true)}
             onKeyDown={onKeyDown}
             placeholder="Cari nama, NIK, kode nasabah, atau no HP..."
-            className="w-full bg-transparent text-xs text-slate-900 placeholder-slate-400 focus:outline-none"
+            className="w-full bg-transparent text-[13px] text-slate-900 placeholder-slate-400 focus:outline-none"
           />
         </div>
       )}
 
       {open && (
-        <div className="absolute z-30 mt-1 w-full max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
+        <div className="absolute z-30 mt-1 w-full max-h-64 overflow-y-auto rounded-md border border-slate-200 bg-white">
           {results.map((c, i) => (
             <button
               key={c.id}
@@ -148,23 +148,23 @@ export const CustomerSearchSelect: React.FC<Props> = ({ customers, value, onChan
               onMouseEnter={() => setHighlight(i)}
               onClick={() => pick(c)}
               className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left cursor-pointer ${
-                i === highlight ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                i === highlight ? 'bg-blue-50' : 'hover:bg-slate-50'
               }`}
             >
               <span className="min-w-0">
-                <span className="block text-xs font-semibold text-slate-800 truncate">{c.full_name}</span>
-                <span className="block text-[11px] text-slate-500 font-mono truncate">
+                <span className="block text-[13px] font-semibold text-slate-800 truncate">{c.full_name}</span>
+                <span className="block text-[12px] text-slate-500 tabular-nums truncate">
                   {c.customer_code} · NIK {c.nik} · {c.phone}
                 </span>
               </span>
               <span className="flex items-center gap-1.5 shrink-0">
                 {c.risk_status && c.risk_status !== 'LANCAR' && <RiskBadge status={c.risk_status} note={c.risk_note} />}
-                {c.id === value && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                {c.id === value && <Check className="w-3.5 h-3.5 text-blue-600" />}
               </span>
             </button>
           ))}
           {results.length === 0 && (
-            <p className="px-3 py-4 text-center text-xs text-slate-400">
+            <p className="px-3 py-4 text-center text-[13px] text-slate-400">
               {searching ? 'Mencari...' : 'Nasabah tidak ditemukan. Daftarkan dulu di menu Nasabah.'}
             </p>
           )}

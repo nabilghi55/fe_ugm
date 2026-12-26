@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Printer } from 'lucide-react';
 import { Modal } from '../ui/Modal';
-import { QRCodeView } from './QRCodeView';
+import { useAuthStore } from '../../store/authStore';
+import { ThermalPaper, TLine, TQr, TRow, TSign } from './ThermalReceipt';
 import { printElementById } from '../../utils/printReceipt';
 import { getAssetDisplayName } from '../../utils/formatters';
 import type { PawnTransaction, Payment } from '../../types';
@@ -17,10 +18,10 @@ interface Props {
 }
 
 const TYPE_LABEL: Record<string, string> = {
-  EXTENSION_PAYMENT: 'PERPANJANGAN GADAI (+10 HARI)',
-  INTEREST_PAYMENT: 'PEMBAYARAN UJRAH / BIAYA',
-  FULL_PAYOFF: 'PELUNASAN / PENEBUSAN',
-  PARTIAL_PAYMENT: 'CICILAN POKOK',
+  EXTENSION_PAYMENT: 'Perpanjangan gadai (+10 hari)',
+  INTEREST_PAYMENT: 'Pembayaran ujrah / biaya',
+  FULL_PAYOFF: 'Pelunasan / penebusan',
+  PARTIAL_PAYMENT: 'Cicilan pokok',
 };
 
 const formatIDR = (val: number) =>
@@ -30,6 +31,7 @@ const formatDate = (s?: string) =>
 
 export const PaymentReceiptModal: React.FC<Props> = ({ isOpen, onClose, pawn, payment, autoPrint, onPrinted }) => {
   const autoPrintedFor = useRef<string | null>(null);
+  const cashierName = useAuthStore((st) => st.user?.full_name) || 'Kasir';
 
   const handlePrint = () => {
     if (!payment) return;
@@ -61,83 +63,67 @@ export const PaymentReceiptModal: React.FC<Props> = ({ isOpen, onClose, pawn, pa
   const isExtension = payment.payment_type === 'EXTENSION_PAYMENT';
   const lines: [string, number][] = [
     ['Pokok dibayar', payment.principal_paid],
-    ['Ujrah / bunga', payment.interest_paid],
+    ['Ujrah', payment.interest_paid],
     [payment.payment_type === 'FULL_PAYOFF' ? 'Biaya admin periode telat' : 'Biaya admin 10% pokok', payment.admin_paid],
     ['Biaya simpan', payment.storage_paid],
     ['Denda / ta\'widh', payment.penalty_paid],
   ];
 
-  const Row = ({ label, value, bold }: { label: string; value: string; bold?: boolean }) => (
-    <div className={`flex justify-between gap-3 ${bold ? 'font-bold' : ''}`}>
-      <span>{label}</span>
-      <span className="text-right">{value}</span>
-    </div>
-  );
-
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Bukti Pembayaran Gadai" maxWidth="md">
-      <div className="space-y-4 text-xs text-slate-800">
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 p-3">
+    <Modal isOpen={isOpen} onClose={onClose} title="Bukti pembayaran" maxWidth="md">
+      <div className="space-y-4 text-[13px] text-slate-800">
+        <div className="flex items-center justify-between gap-3 ">
           <span className="text-slate-600">
             {payment.receipt_printed_at ? `Sudah dicetak ${formatDate(payment.receipt_printed_at)}` : 'Bukti belum dicetak'}
           </span>
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+            className="btn btn-primary"
           >
-            <Printer className="h-4 w-4" /> Cetak Bukti (POS-80)
+            <Printer className="h-4 w-4" /> Cetak
           </button>
         </div>
 
-        <div className="flex justify-center">
-          <div id="printable-payment-receipt" className="w-[320px] bg-white border border-slate-300 rounded-xl p-4 font-mono text-[11px] text-black space-y-2 shadow-sm">
-            <div className="text-center space-y-0.5">
-              <p className="font-bold text-[13px]">USAHA GADAI MANDIRI</p>
-              <p>{pawn.branch?.name || 'Kantor Cabang UGM'}</p>
-              <p className="font-bold pt-1">BUKTI PEMBAYARAN</p>
-              <p className="font-bold">
-                {exts.length > 0 && payment.payment_type === 'EXTENSION_PAYMENT'
-                  ? `PERPANJANGAN KE-${exts.map((e) => e.extension_number).join(', ')} DARI ${MAX_EXTENSIONS}`
-                  : TYPE_LABEL[payment.payment_type] || payment.payment_type}
-              </p>
-              {exts.length > 0 && (
-                <p>Periode {fmtDate(exts[0].old_due_date)} – {fmtDate(exts[exts.length - 1].new_due_date)}</p>
-              )}
-            </div>
-            <div className="border-t border-dashed border-black" />
-            <Row label="No. Bayar" value={payment.payment_number} />
-            <Row label="Tanggal" value={formatDate(payment.created_at)} />
-            <Row label="No. Transaksi" value={pawn.pawn_number} />
-            <Row label="Nasabah" value={pawn.customer?.full_name || '-'} />
-            <Row label="Barang" value={assetName || '-'} />
-            {asset?.license_plate && <Row label="Plat" value={asset.license_plate} />}
-            <div className="border-t border-dashed border-black" />
-            {lines.filter(([, v]) => v > 0).map(([l, v]) => (
-              <Row key={l} label={l} value={formatIDR(v)} />
-            ))}
-            <div className="border-t border-black" />
-            <Row label="TOTAL DIBAYAR" value={formatIDR(payment.total_amount)} bold />
-            <Row label="Metode" value={payment.payment_method} />
-            <div className="border-t border-dashed border-black" />
-            {isExtension && <Row label="JATUH TEMPO BARU" value={formatDate(pawn.due_date)} bold />}
-            {isPayoff && <p className="text-center font-bold">LUNAS — barang dapat diambil dengan membawa bukti ini &amp; KTP asli.</p>}
-            {!isPayoff && !isExtension && <Row label="Jatuh tempo" value={formatDate(pawn.due_date)} />}
-            <div className="flex flex-col items-center pt-1">
-              <QRCodeView value={sbgNumber} size={70} label={sbgNumber} />
-              <p className="text-[9px] text-slate-600 mt-0.5">Scan untuk membuka transaksi</p>
-            </div>
-            <div className="grid grid-cols-2 gap-3 pt-4 text-center">
-              <div>
-                <div className="border-t border-black pt-0.5">{pawn.customer?.full_name || 'Nasabah'}</div>
-              </div>
-              <div>
-                <div className="border-t border-black pt-0.5">Kasir</div>
-              </div>
-            </div>
-            <p className="text-center text-[9px] pt-1">*** Simpan bukti ini dengan baik ***</p>
+        <ThermalPaper id="printable-payment-receipt">
+          <div className="thermal-center">
+            <p className="thermal-title">USAHA GADAI MANDIRI</p>
+            <p>{pawn.branch?.name || 'Kantor Cabang UGM'}</p>
+            <p className="thermal-bold" style={{ marginTop: 6 }}>BUKTI PEMBAYARAN</p>
+            <p className="thermal-bold">
+              {exts.length > 0 && isExtension
+                ? `Perpanjangan ke-${exts.map((e) => e.extension_number).join(', ')} dari ${MAX_EXTENSIONS}`
+                : TYPE_LABEL[payment.payment_type] || payment.payment_type}
+            </p>
+            {exts.length > 0 && (
+              <p>{fmtDate(exts[0].old_due_date)} – {fmtDate(exts[exts.length - 1].new_due_date)}</p>
+            )}
           </div>
-        </div>
+          <TLine />
+          <TRow label="No. bayar" value={payment.payment_number} />
+          <TRow label="Tanggal" value={formatDate(payment.created_at)} />
+          <TRow label="No. transaksi" value={pawn.pawn_number} />
+          <TRow label="Nasabah" value={pawn.customer?.full_name || '-'} bold />
+          <TRow label="Barang" value={assetName || '-'} />
+          {asset?.license_plate && <TRow label="No. plat" value={asset.license_plate} bold />}
+          <TLine />
+          {lines.filter(([, v]) => v > 0).map(([l, v]) => (
+            <TRow key={l} label={l} value={formatIDR(v)} />
+          ))}
+          <TRow label="Metode" value={payment.payment_method === 'CASH' ? 'Tunai' : payment.payment_method} />
+          <div style={{ height: 4 }} />
+          <TRow label="TOTAL" value={formatIDR(payment.total_amount)} bold big />
+          <TLine />
+          {isExtension && <TRow label="Jatuh tempo baru" value={formatDate(pawn.due_date)} bold />}
+          {isPayoff && <p className="thermal-center thermal-bold">LUNAS. Barang dapat diambil dengan membawa bukti ini dan KTP asli.</p>}
+          {!isPayoff && !isExtension && <TRow label="Jatuh tempo" value={formatDate(pawn.due_date)} />}
+          <TLine />
+          <TQr value={sbgNumber} />
+          <div style={{ height: 10 }} />
+          <TSign left={pawn.customer?.full_name || 'Nasabah'} right={cashierName} />
+          <div style={{ height: 10 }} />
+          <p className="thermal-center thermal-bold">Simpan bukti ini dengan baik</p>
+        </ThermalPaper>
       </div>
     </Modal>
   );

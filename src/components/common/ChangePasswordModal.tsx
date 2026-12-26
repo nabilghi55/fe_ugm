@@ -40,10 +40,10 @@ export const ChangePasswordModal: React.FC<{ isOpen: boolean; onClose: () => voi
     }
   };
 
-  const input = 'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-emerald-500';
+  const input = 'w-full bg-slate-50 border border-slate-200 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:border-blue-500';
   return (
     <Modal isOpen={isOpen} onClose={close} title="Ganti Password" maxWidth="sm">
-      <form onSubmit={submit} className="space-y-3 text-xs text-slate-800">
+      <form onSubmit={submit} className="space-y-3 text-[13px] text-slate-800">
         <div className="space-y-1">
           <label className="font-semibold text-slate-700">Password lama</label>
           <input type="password" autoComplete="current-password" value={oldPw} onChange={(e) => setOldPw(e.target.value)} className={input} />
@@ -56,11 +56,11 @@ export const ChangePasswordModal: React.FC<{ isOpen: boolean; onClose: () => voi
           <label className="font-semibold text-slate-700">Ulangi password baru</label>
           <input type="password" autoComplete="new-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className={input} />
         </div>
-        {(error || (oldPw && validation)) && <p className="text-[11px] font-medium text-rose-600">{error || validation}</p>}
+        {(error || (oldPw && validation)) && <p className="text-[12px] font-medium text-rose-600">{error || validation}</p>}
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={close} className="rounded-xl bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer">Batal</button>
+          <button type="button" onClick={close} className="rounded-md bg-slate-100 px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 cursor-pointer">Batal</button>
           <button type="submit" disabled={!!validation || saving}
-            className="rounded-xl bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
+            className="rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-40 cursor-pointer">
             {saving ? 'Menyimpan...' : 'Simpan Password'}
           </button>
         </div>

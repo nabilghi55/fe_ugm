@@ -45,15 +45,15 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-xs">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-900/40 p-4">
       <div
         className="fixed inset-0 -z-10"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className={`relative w-full ${maxWidthClasses[maxWidth]} my-auto flex max-h-[90vh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl`}>
-        <div className="flex flex-shrink-0 items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-4">
-          <h3 className="text-base font-bold text-slate-900">{title}</h3>
+      <div className={`relative w-full ${maxWidthClasses[maxWidth]} my-auto flex max-h-[90vh] flex-col overflow-hidden rounded-lg bg-white shadow-xl shadow-2xl`}>
+        <div className="flex flex-shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3.5">
+          <h3 className="text-[15px] font-semibold text-slate-900">{title}</h3>
           <button
             type="button"
             aria-label="Tutup dialog"
@@ -63,7 +63,7 @@ export const Modal: React.FC<ModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto flex-1">{children}</div>
+        <div className="flex-1 overflow-y-auto p-5">{children}</div>
       </div>
     </div>,
     document.body

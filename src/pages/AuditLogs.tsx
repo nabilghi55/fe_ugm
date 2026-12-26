@@ -5,6 +5,29 @@ import { auditLogApi } from '../services/endpoints';
 import { Pager } from '../components/ui/Pager';
 import { AuditLog } from '../types';
 
+const ACTIONS: Record<string, string> = {
+  LOGIN: 'Masuk',
+  CREATE: 'Tambah',
+  UPDATE: 'Ubah',
+  APPROVE: 'Setujui',
+  REJECT: 'Tolak',
+  DISBURSE: 'Cairkan',
+  PAYMENT: 'Bayar',
+  PRINT: 'Cetak',
+  RELEASE: 'Serahkan barang',
+  CHANGE_PASSWORD: 'Ganti password',
+  RESET_PASSWORD: 'Reset password',
+};
+const ENTITIES: Record<string, string> = {
+  USER: 'Pengguna',
+  CUSTOMER: 'Nasabah',
+  ASSET: 'Barang',
+  PAYMENT: 'Pembayaran',
+  PAWN_TRANSACTION: 'Transaksi gadai',
+  PAWN_NOTA: 'Nota gadai',
+  PAYMENT_RECEIPT: 'Bukti bayar',
+};
+
 export const AuditLogs: React.FC = () => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,13 +49,13 @@ export const AuditLogs: React.FC = () => {
   }, [page]);
 
   return (
-    <div className="space-y-6 animate-fade-in font-sans">
+    <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">System Audit Logs & Security Trail</h1>
-        <p className="text-xs text-slate-500">Pencatatan aktivitas sensitif pengguna (LOGIN, APPROVE, DISBURSE, PAYMENT, OCR_VERIFY)</p>
+        <h1 className="page-title">Riwayat Aktivitas</h1>
+        <p className="text-[13px] text-slate-500">Siapa melakukan apa, dan kapan.</p>
       </div>
 
-      <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
+      <Card className="overflow-hidden p-0 bg-white border border-slate-200">
         <div className="overflow-x-auto">
           <table className="data-table min-w-[900px]">
             <colgroup>
@@ -47,31 +70,31 @@ export const AuditLogs: React.FC = () => {
               <tr>
                 <th>Waktu</th>
                 <th>Pengguna</th>
-                <th>Action</th>
-                <th>Entitas</th>
-                <th>IP Address</th>
-                <th>Details</th>
+                <th>Aksi</th>
+                <th>Data</th>
+                <th>Alamat IP</th>
+                <th>Rincian</th>
               </tr>
             </thead>
             <tbody>
               {logs.map((log) => (
                 <tr key={log.id}>
-                  <td className="text-slate-500 font-mono text-[11px]">{new Date(log.created_at).toLocaleString('id-ID')}</td>
-                  <td className="font-semibold text-slate-800">{log.user?.username || 'admin_pusat'}</td>
+                  <td className="text-slate-500 tabular-nums text-[12px]">{new Date(log.created_at).toLocaleString('id-ID')}</td>
+                  <td className="font-semibold text-slate-800">{log.user?.username || '-'}</td>
                   <td>
                     <Badge variant={log.action === 'LOGIN' ? 'info' : log.action === 'APPROVE' ? 'success' : 'purple'}>
-                      {log.action}
+                      {ACTIONS[log.action] || log.action}
                     </Badge>
                   </td>
-                  <td className="font-mono font-bold text-emerald-700">{log.entity}</td>
-                  <td className="font-mono text-slate-400">{log.ip_address || '127.0.0.1'}</td>
+                  <td className="text-slate-700">{ENTITIES[log.entity] || log.entity}</td>
+                  <td className="tabular-nums text-slate-400">{log.ip_address || '-'}</td>
                   <td className="text-slate-600 truncate max-w-xs">{log.new_value || '-'}</td>
                 </tr>
               ))}
               {logs.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400 text-xs">
-                    Belum ada catatan audit log.
+                  <td colSpan={6} className="px-6 py-12 text-center text-slate-400 text-[13px]">
+                    Belum ada aktivitas.
                   </td>
                 </tr>
               )}

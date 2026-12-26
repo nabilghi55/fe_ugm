@@ -23,3 +23,15 @@ export const getAssetDisplayName = (brand?: string, model?: string, variant?: st
 
   return v ? `${name} ${v}`.trim() : name;
 };
+
+const CONDITION_LABELS: Record<string, string> = {
+  GOOD: 'Baik',
+  FAIR: 'Cukup',
+  POOR: 'Kurang',
+  BROKEN: 'Rusak',
+  EXCELLENT: 'Sangat baik',
+  FULLY_FUNCTIONAL: 'Berfungsi normal',
+  NORMAL: 'Normal',
+  BAIK: 'Baik',
+};
+export const conditionLabel = (value?: string) => (value ? CONDITION_LABELS[value] || value : '-');

@@ -134,32 +134,32 @@ export const ScanNotaModal: React.FC<Props> = ({ isOpen, onClose, onResult, titl
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title || "Scan Nota Gadai"} maxWidth="md">
-      <div className="space-y-4 text-xs text-slate-800">
+      <div className="space-y-4 text-[13px] text-slate-800">
         <p className="text-slate-500">
           Scan QR di nota (SBG) nasabah untuk langsung membuka transaksinya: perpanjang, bayar, atau tebus.
         </p>
 
-        <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-900 aspect-[4/3]">
+        <div className="relative overflow-hidden rounded-md border border-slate-200 bg-slate-900 aspect-[4/3]">
           <video ref={videoRef} playsInline muted className={`h-full w-full object-cover ${cameraOn ? '' : 'hidden'}`} />
-          {cameraOn && <div className="pointer-events-none absolute inset-[18%] rounded-xl border-2 border-emerald-400/80" />}
+          {cameraOn && <div className="pointer-events-none absolute inset-[18%] rounded-md border-2 border-blue-400/80" />}
           {!cameraOn && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-slate-300">
               <Camera className="h-8 w-8" />
               <button
                 type="button"
                 onClick={startCamera}
-                className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 cursor-pointer"
               >
                 Nyalakan Kamera
               </button>
-              {cameraError && <p className="text-[11px] text-amber-300">{cameraError}</p>}
+              {cameraError && <p className="text-[12px] text-amber-300">{cameraError}</p>}
             </div>
           )}
           <canvas ref={canvasRef} className="hidden" />
         </div>
 
         {cameraOn && (
-          <button type="button" onClick={stopCamera} className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+          <button type="button" onClick={stopCamera} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
             <CameraOff className="h-3.5 w-3.5" /> Matikan kamera
           </button>
         )}
@@ -180,12 +180,12 @@ export const ScanNotaModal: React.FC<Props> = ({ isOpen, onClose, onResult, titl
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="SBG-UGM-... atau PWN-..."
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono uppercase focus:border-emerald-500 focus:outline-none"
+              className="flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 tabular-nums uppercase focus:border-blue-500 focus:outline-none"
             />
             <button
               type="submit"
               disabled={looking || !code.trim()}
-              className="inline-flex items-center gap-1 rounded-xl bg-slate-800 px-4 py-2 font-semibold text-white hover:bg-slate-900 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-40 cursor-pointer"
             >
               {looking && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Buka
             </button>

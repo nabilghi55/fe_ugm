@@ -2,25 +2,54 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Poppins';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('./assets/fonts/poppins-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url('./assets/fonts/poppins-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url('./assets/fonts/poppins-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('./assets/fonts/poppins-latin-700-normal.woff2') format('woff2');
+}
+
 :root {
   color-scheme: light;
-  font-family: "Montserrat Variable", Montserrat, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 
-  --canvas: #f4f5f2;
+  --canvas: #f8fafc;
   --surface: #ffffff;
-  --surface-subtle: #eef0eb;
-  --ink: #17201c;
-  --ink-muted: #5d6862;
-  --ink-subtle: #7a847e;
-  --line: #dce0da;
-  --line-strong: #c9cec7;
-  --brand: #126447;
-  --brand-hover: #0d5038;
-  --brand-tint: #e6f2ec;
-  --danger: #b42318;
-  --warning: #a15c00;
+  --surface-subtle: #f1f5f9;
+  --ink: #0f172a;
+  --ink-muted: #64748b;
+  --ink-subtle: #94a3b8;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-tint: #eff6ff;
+  --danger: #dc2626;
+  --warning: #b45309;
 
   --duration-fast: 120ms;
   --duration-default: 200ms;
@@ -63,7 +92,7 @@
   a,
   select {
     touch-action: manipulation;
-    -webkit-tap-highlight-color: rgba(18, 100, 71, 0.12);
+    -webkit-tap-highlight-color: rgba(37, 99, 235, 0.12);
   }
 
   button:disabled,
@@ -94,15 +123,39 @@
 
 @layer components {
   .page-title {
-    @apply text-[26px] font-semibold leading-tight tracking-[-0.025em] text-slate-950 md:text-[30px];
+    @apply text-[20px] font-semibold leading-tight tracking-[-0.01em] text-slate-900 md:text-[22px];
+  }
+
+  .page-subtitle {
+    @apply mt-1 text-[13px] text-slate-500;
+  }
+
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3.5 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-blue-600 text-white hover:bg-blue-700;
+  }
+
+  .btn-secondary {
+    @apply border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  }
+
+  .btn-danger {
+    @apply border border-red-200 bg-white text-red-700 hover:bg-red-50;
+  }
+
+  .field {
+    @apply h-9 rounded-md border border-slate-300 bg-white px-3 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15;
   }
 
   .eyebrow {
-    @apply text-[10px] font-semibold uppercase tracking-[0.14em];
+    @apply text-[12px] font-medium;
   }
 
   .control {
-    @apply border border-slate-300 bg-white text-slate-900 shadow-none transition-colors duration-150;
+    @apply rounded-md border border-slate-300 bg-white text-slate-900 shadow-none transition-colors duration-150;
   }
 
   .control:hover {
@@ -125,14 +178,14 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #bec5bf;
+  background: #cbd5e1;
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #8f9992;
+  background: #94a3b8;
   border: 2px solid transparent;
   background-clip: content-box;
 }
@@ -242,77 +295,124 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  #printable-thermal-receipt {
+  #printable-thermal-receipt,
+  #printable-payment-receipt {
     position: absolute;
     left: 0;
     top: 0;
-    width: 76mm !important;
-    max-width: 76mm !important;
-    margin: 0 auto;
-    padding: 2mm 3mm;
+    width: 70mm !important;
+    max-width: 70mm !important;
     background: #ffffff !important;
-    color: #000000 !important;
-    font-family: 'Courier New', Courier, monospace, ui-monospace !important;
-    font-size: 11px !important;
-    line-height: 1.25 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
 }
 
 
-/* Tabel data seragam: kolom lebar tetap + garis pemisah antar kolom (ala aplikasi akuntansi).
-   Lebar kolom diatur per tabel lewat <colgroup>. */
+/* Tabel data seragam. Lebar kolom diatur per tabel lewat <colgroup>. */
 @layer components {
   .data-table {
-    @apply w-full table-fixed border-collapse text-left text-xs text-slate-700;
+    @apply w-full table-fixed border-collapse text-left text-[13px] text-slate-700;
   }
-  /* Judul kolom: latar hijau tua (warna sidebar) + teks putih supaya jelas beda dari isi */
   .data-table thead {
-    @apply bg-[#1d3a2d] text-[11px] font-semibold uppercase tracking-wider text-white;
+    @apply bg-slate-50 text-[12px] font-medium text-slate-500;
   }
   .data-table thead tr {
-    @apply border-b-2 border-emerald-500;
+    @apply border-b border-slate-200;
   }
-  .data-table th,
+  .data-table th {
+    @apply px-4 py-2.5 align-middle font-medium;
+  }
   .data-table td {
     @apply px-4 py-3 align-middle;
   }
-  .data-table th + th {
-    @apply border-l border-white/15;
-  }
-  .data-table td + td {
-    @apply border-l border-slate-100;
+  .data-table tbody tr {
+    @apply bg-white transition-colors;
   }
   .data-table tbody tr + tr {
     @apply border-t border-slate-100;
   }
-  /* Baris selang-seling + sorot saat kursor di atas baris.
-     Baris yang punya warna sendiri (mis. telat = merah) tetap memakai warnanya. */
-  .data-table tbody tr {
-    @apply bg-white;
-  }
-  .data-table tbody tr:nth-child(even) {
-    @apply bg-[#f3f6f4];
+  .data-table tbody tr:hover {
+    @apply bg-slate-50;
   }
   /* Kolom aksi selalu terlihat di kanan walau tabel digeser ke samping */
-  .data-table.sticky-actions th:last-child,
-  .data-table.sticky-actions td:last-child {
-    position: sticky;
-    right: 0;
-    z-index: 1;
-    box-shadow: -8px 0 10px -8px rgba(15, 23, 42, 0.25);
+  @media (min-width: 768px) {
+    .data-table.sticky-actions th:last-child,
+    .data-table.sticky-actions td:last-child {
+      position: sticky;
+      right: 0;
+      z-index: 1;
+    }
   }
   .data-table.sticky-actions th:last-child {
-    @apply bg-[#1d3a2d];
+    @apply bg-slate-50;
   }
   .data-table.sticky-actions td:last-child {
     background-color: inherit;
   }
-  .data-table tbody tr {
-    @apply transition-colors;
-  }
-  .data-table tbody tr:hover {
-    @apply bg-emerald-50;
-  }
+}
+
+/* Struk thermal 80 mm. Hitam pekat, tanpa abu-abu, tanpa huruf tipis (lihat ThermalReceipt.tsx).
+   Arial dipakai karena bentuknya paling tegas di printer 203 dpi. */
+.thermal {
+  width: 70mm;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.thermal,
+.thermal * {
+  color: #000 !important;
+  letter-spacing: normal;
+  text-rendering: geometricPrecision;
+}
+.thermal p {
+  margin: 0;
+}
+.thermal-center {
+  text-align: center;
+}
+.thermal-title {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.thermal-heading {
+  margin-bottom: 2px !important;
+  font-weight: 700;
+}
+.thermal-bold {
+  font-weight: 700;
+}
+.thermal-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.thermal-row > span:first-child {
+  flex-shrink: 0;
+}
+.thermal-row > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.thermal-big {
+  font-size: 17px;
+}
+.thermal-line {
+  margin: 7px 0;
+  border-top: 1.5px solid #000;
+}
+.thermal-sign {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  text-align: center;
+}
+.thermal-sign p:last-child {
+  margin-top: 44px;
+  border-top: 1.5px solid #000;
+  padding-top: 3px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }

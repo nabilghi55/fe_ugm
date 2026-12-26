@@ -28,20 +28,20 @@ export const UploadTile: React.FC<UploadTileProps> = ({ icon: Icon, title, hint,
   };
 
   const btn =
-    'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer';
+    'inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[12px] font-semibold transition-colors cursor-pointer';
 
   return (
     <div
-      className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors ${
-        hasFiles ? 'border-emerald-300 bg-emerald-50/60' : 'border-dashed border-slate-300 bg-slate-50 hover:border-emerald-400'
+      className={`flex items-center gap-3 rounded-md border px-3 py-2.5 transition-colors ${
+        hasFiles ? 'border-blue-300 bg-blue-50/60' : 'border-dashed border-slate-300 bg-slate-50 hover:border-blue-400'
       }`}
     >
-      <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${hasFiles ? 'bg-emerald-600 text-white' : 'bg-white text-slate-500 border border-slate-200'}`}>
+      <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${hasFiles ? 'bg-blue-600 text-white' : 'bg-white text-slate-500 border border-slate-200'}`}>
         <Icon className="h-4 w-4" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-slate-800">{title}</p>
-        <p className="truncate text-[11px] text-slate-500">
+        <p className="text-[13px] font-semibold text-slate-800">{title}</p>
+        <p className="truncate text-[12px] text-slate-500">
           {hasFiles ? (files.length === 1 ? files[0].name : `${files.length} file dipilih`) : hint || 'Belum ada file'}
         </p>
       </div>
@@ -49,7 +49,7 @@ export const UploadTile: React.FC<UploadTileProps> = ({ icon: Icon, title, hint,
       <div className="flex shrink-0 items-center gap-1">
         {camera && (!hasFiles || multiple) && (
           <button type="button" onClick={() => setCameraOpen(true)} title={camera === 'video' ? 'Rekam dengan kamera' : 'Foto dengan kamera'}
-            className={`${btn} border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50`}>
+            className={`${btn} border-blue-300 bg-white text-blue-700 hover:bg-blue-50`}>
             <Camera className="h-3.5 w-3.5" /> {camera === 'video' ? 'Rekam' : 'Kamera'}
           </button>
         )}

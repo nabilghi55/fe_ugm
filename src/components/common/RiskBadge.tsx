@@ -2,9 +2,9 @@ import React from 'react';
 import type { RiskStatus } from '../../types';
 
 export const RISK_META: Record<RiskStatus, { label: string; cls: string; desc: string }> = {
-  LANCAR: { label: 'LANCAR', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300', desc: 'Nasabah normal' },
-  PERINGATAN: { label: 'PERINGATAN', cls: 'bg-amber-100 text-amber-800 border-amber-300', desc: 'Boleh gadai, tapi perlu perhatian' },
-  BLACKLIST: { label: 'BLACKLIST', cls: 'bg-rose-100 text-rose-800 border-rose-300', desc: 'Diblokir dari gadai baru' },
+  LANCAR: { label: 'Lancar', cls: 'bg-green-50 text-green-700', desc: 'Nasabah normal' },
+  PERINGATAN: { label: 'Peringatan', cls: 'bg-amber-50 text-amber-700', desc: 'Boleh gadai, tapi perlu perhatian' },
+  BLACKLIST: { label: 'Blacklist', cls: 'bg-red-50 text-red-700', desc: 'Diblokir dari gadai baru' },
 };
 
 /** Badge status risiko nasabah. Arahkan kursor untuk melihat alasannya. */
@@ -13,7 +13,7 @@ export const RiskBadge: React.FC<{ status?: RiskStatus | string; note?: string }
   return (
     <span
       title={note ? `Alasan: ${note}` : meta.desc}
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.cls}`}
+      className={`inline-flex items-center rounded px-2 py-0.5 text-[12px] font-medium ${meta.cls}`}
     >
       {meta.label}
     </span>

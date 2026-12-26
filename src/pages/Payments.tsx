@@ -63,23 +63,23 @@ export const Payments: React.FC = () => {
     ]);
 
   return (
-    <div className="space-y-6 animate-fade-in font-sans">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Riwayat Pembayaran</h1>
-          <p className="text-xs text-slate-500">Semua perpanjangan, pelunasan, dan cicilan yang tercatat di sistem</p>
+          <h1 className="page-title">Riwayat Pembayaran</h1>
+          <p className="text-[13px] text-slate-500">Semua perpanjangan, pelunasan, dan cicilan yang tercatat di sistem</p>
         </div>
         <button
           onClick={exportCsv}
           disabled={shown.length === 0}
-          className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white px-4 py-2.5 rounded-xl flex items-center gap-2 text-xs font-semibold cursor-pointer"
+          className="bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white px-4 py-2.5 rounded-md flex items-center gap-2 text-[13px] font-semibold cursor-pointer"
         >
           <Download className="w-4 h-4" /> Download Excel (CSV)
         </button>
       </div>
 
-      <Card className="p-4 grid grid-cols-1 md:grid-cols-5 gap-3 bg-white border border-slate-200 shadow-sm text-xs">
-        <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 cursor-pointer">
+      <Card className="p-4 grid grid-cols-1 md:grid-cols-5 gap-3 bg-white border border-slate-200 text-[13px]">
+        <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 cursor-pointer">
           <option value="ALL">Semua jenis</option>
           <option value="EXT">Semua perpanjangan</option>
           <option value="EXT1">Perpanjangan ke-1</option>
@@ -87,20 +87,20 @@ export const Payments: React.FC = () => {
           <option value="EXT3">Perpanjangan ke-3</option>
           <option value="PAYOFF">Pelunasan</option>
         </select>
-        <div className="md:col-span-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
+        <div className="md:col-span-2 flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3">
           <Search className="w-4 h-4 text-slate-400" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari no bayar, no transaksi, atau nama nasabah..."
             className="w-full bg-transparent py-2 focus:outline-none" />
         </div>
         <label className="flex items-center gap-2"><span className="text-slate-500 shrink-0">Dari</span>
-          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2" />
+          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2" />
         </label>
         <label className="flex items-center gap-2"><span className="text-slate-500 shrink-0">s/d</span>
-          <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2" />
+          <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2" />
         </label>
       </Card>
 
-      <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
+      <Card className="overflow-hidden p-0 bg-white border border-slate-200">
         <div className="overflow-x-auto">
           <table className="data-table min-w-[1000px]">
             <colgroup>
@@ -115,26 +115,26 @@ export const Payments: React.FC = () => {
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id}>
-                  <td className="font-mono font-bold text-emerald-700 truncate" title={r.payment_number}>{r.payment_number}</td>
-                  <td className="text-slate-500 text-[11px]">{new Date(r.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                  <td className="tabular-nums font-semibold text-blue-700 truncate" title={r.payment_number}>{r.payment_number}</td>
+                  <td className="text-slate-500 text-[12px]">{new Date(r.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</td>
                   <td>
-                    <button onClick={() => navigate(`/pawn-transactions/${r.pawn_id}`)} className="font-mono text-slate-700 hover:text-emerald-700 hover:underline cursor-pointer truncate max-w-full" title={r.pawn_number}>
+                    <button onClick={() => navigate(`/pawn-transactions/${r.pawn_id}`)} className="tabular-nums text-slate-700 hover:text-blue-700 hover:underline cursor-pointer truncate max-w-full" title={r.pawn_number}>
                       {r.pawn_number}
                     </button>
                   </td>
                   <td className="font-semibold text-slate-800 truncate">{r.customer_name || '-'}</td>
-                  <td>{kindLabel(r)}<span className="block text-[10px] text-slate-400">{r.payment_method}</span></td>
-                  <td className="text-right font-mono font-bold text-slate-900">
+                  <td>{kindLabel(r)}<span className="block text-[11px] text-slate-400">{r.payment_method}</span></td>
+                  <td className="text-right tabular-nums font-semibold text-slate-900">
                     {formatIDR(r.total_amount)}
-                    <span className="block text-[10px] font-normal text-slate-400">
+                    <span className="block text-[11px] font-normal text-slate-400">
                       {[r.principal_paid && `pokok ${formatIDR(r.principal_paid)}`, r.interest_paid && `biaya ${formatIDR(r.interest_paid)}`, r.admin_paid && `admin ${formatIDR(r.admin_paid)}`, r.penalty_paid && `denda ${formatIDR(r.penalty_paid)}`].filter(Boolean).join(' · ')}
                     </span>
                   </td>
                   <td>
                     {r.receipt_printed_at ? (
-                      <span className="text-[11px] text-emerald-700 font-semibold">Dicetak</span>
+                      <span className="text-[12px] text-blue-700 font-semibold">Dicetak</span>
                     ) : (
-                      <span className="text-[11px] text-orange-700 font-semibold">Belum dicetak</span>
+                      <span className="text-[12px] text-orange-700 font-semibold">Belum dicetak</span>
                     )}
                   </td>
                 </tr>
@@ -147,9 +147,9 @@ export const Payments: React.FC = () => {
           </table>
         </div>
         {shown.length > 0 && (
-          <div className="flex justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs">
+          <div className="flex justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-[13px]">
             <span className="text-slate-600">{shown.length} pembayaran</span>
-            <span className="font-bold text-slate-900">Total diterima: <span className="font-mono">{formatIDR(total)}</span></span>
+            <span className="font-semibold text-slate-900">Total diterima: <span className="tabular-nums">{formatIDR(total)}</span></span>
           </div>
         )}
       </Card>

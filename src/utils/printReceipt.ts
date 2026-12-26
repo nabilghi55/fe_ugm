@@ -48,15 +48,16 @@ export const printElementById = (targetId: string, title: string, thermal: boole
         color: #000000 !important;
         width: ${thermal ? '76mm' : '100%'} !important;
         max-width: ${thermal ? '76mm' : '100%'} !important;
+        min-height: 0 !important;
         overflow: visible !important;
       }
       #${targetId} {
-        width: 100% !important; max-width: 100% !important; margin: 0 auto !important;
+        position: static !important; width: ${thermal ? '70mm' : '100%'} !important; max-width: 100% !important; margin: 0 auto !important;
         box-shadow: none !important; border-color: #000000 !important; display: block !important; visibility: visible !important;
       }
     </style>
   </head>
-  <body><div id="${targetId}">${element.innerHTML}</div></body>
+  <body><div id="${targetId}"${thermal ? ' class="thermal"' : ''}>${element.innerHTML}</div></body>
 </html>`);
   doc.close();
 

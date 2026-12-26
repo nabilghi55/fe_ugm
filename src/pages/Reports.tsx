@@ -89,20 +89,20 @@ export const Reports: React.FC = () => {
   const totalCat = (rep?.categories || []).reduce((n, c) => n + c.count, 0);
 
   return (
-    <div className="space-y-6 animate-fade-in font-sans">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Laporan & Rekap</h1>
-          <p className="text-xs text-slate-500">Semua angka dihitung langsung dari transaksi yang tercatat</p>
+          <h1 className="page-title">Laporan & Rekap</h1>
+          <p className="text-[13px] text-slate-500">Semua angka dihitung langsung dari transaksi yang tercatat</p>
         </div>
-        <div className="flex items-center gap-2 text-xs">
-          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2" />
+        <div className="flex items-center gap-2 text-[13px]">
+          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="rounded-md border border-slate-200 bg-white px-3 py-2" />
           <span className="text-slate-400">s/d</span>
-          <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2" />
+          <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="rounded-md border border-slate-200 bg-white px-3 py-2" />
         </div>
       </div>
 
-      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{error}</p>}
+      {error && <p className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-700">{error}</p>}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
@@ -112,20 +112,20 @@ export const Reports: React.FC = () => {
           ['Barang di gudang (saat ini)', `${rep?.total_items_stored || 0} unit`],
         ].map(([k, v]) => (
           <Card key={k} className="p-4 bg-white border border-slate-200">
-            <p className="text-xs text-slate-500">{k}</p>
-            <p className="text-xl font-extrabold text-slate-900">{loading ? '…' : v}</p>
+            <p className="text-[13px] text-slate-500">{k}</p>
+            <p className="text-xl font-semibold text-slate-900">{loading ? '…' : v}</p>
           </Card>
         ))}
       </div>
 
       {/* Pendapatan per periode 10 hari */}
-      <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
+      <Card className="overflow-hidden p-0 bg-white border border-slate-200">
         <div className="flex items-center justify-between px-4 py-3">
           <div>
             <h3 className="text-sm font-semibold text-slate-800">Pendapatan per Periode</h3>
-            <p className="text-[11px] text-slate-500">Biaya admin 10% pokok: periode awal (saat pencairan) dan tiap perpanjangan 10 hari</p>
+            <p className="text-[12px] text-slate-500">Biaya admin 10% pokok: periode awal (saat pencairan) dan tiap perpanjangan 10 hari</p>
           </div>
-          <button onClick={exportPeriods} disabled={!rep} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer">
+          <button onClick={exportPeriods} disabled={!rep} className="inline-flex items-center gap-1 rounded-lg border border-blue-300 px-2.5 py-1 text-[12px] font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-40 cursor-pointer">
             <Download className="h-3.5 w-3.5" /> CSV
           </button>
         </div>
@@ -138,14 +138,14 @@ export const Reports: React.FC = () => {
                 <tr key={p.period}>
                   <td className="font-semibold text-slate-800">{p.label}</td>
                   <td className="text-right">{p.count}</td>
-                  <td className="text-right font-mono font-bold text-emerald-700">{formatIDR(p.amount)}</td>
+                  <td className="text-right tabular-nums font-semibold text-blue-700">{formatIDR(p.amount)}</td>
                 </tr>
               ))}
               {rep && (
                 <tr>
-                  <td className="font-bold text-slate-900">Total</td>
-                  <td className="text-right font-bold">{rep.period_income.reduce((n, p) => n + p.count, 0)}</td>
-                  <td className="text-right font-mono font-black text-slate-900">{formatIDR(rep.period_income.reduce((n, p) => n + p.amount, 0))}</td>
+                  <td className="font-semibold text-slate-900">Total</td>
+                  <td className="text-right font-semibold">{rep.period_income.reduce((n, p) => n + p.count, 0)}</td>
+                  <td className="text-right tabular-nums font-semibold text-slate-900">{formatIDR(rep.period_income.reduce((n, p) => n + p.amount, 0))}</td>
                 </tr>
               )}
             </tbody>
@@ -154,10 +154,10 @@ export const Reports: React.FC = () => {
       </Card>
 
       {/* Rekap per cabang */}
-      <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
+      <Card className="overflow-hidden p-0 bg-white border border-slate-200">
         <div className="flex items-center justify-between px-4 py-3">
           <h3 className="text-sm font-semibold text-slate-800">Rekap per Cabang</h3>
-          <button onClick={exportBranches} disabled={!rep} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer">
+          <button onClick={exportBranches} disabled={!rep} className="inline-flex items-center gap-1 rounded-lg border border-blue-300 px-2.5 py-1 text-[12px] font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-40 cursor-pointer">
             <Download className="h-3.5 w-3.5" /> CSV
           </button>
         </div>
@@ -173,12 +173,12 @@ export const Reports: React.FC = () => {
             <tbody>
               {(rep?.branches || []).map((b) => (
                 <tr key={b.code}>
-                  <td><span className="font-semibold text-slate-800">{b.name}</span><span className="block text-[10px] font-mono text-slate-400">{b.code}</span></td>
-                  <td className="text-right font-mono">{formatIDR(b.disbursed)}</td>
-                  <td className="text-right font-mono">{formatIDR(b.admin_income)}</td>
-                  <td className="text-right font-mono">{formatIDR(b.fee_income)}</td>
-                  <td className="text-right font-mono font-bold text-emerald-700">{formatIDR(b.total_income)}</td>
-                  <td className="text-right font-mono">{formatIDR(b.outstanding)}</td>
+                  <td><span className="font-semibold text-slate-800">{b.name}</span><span className="block text-[11px] tabular-nums text-slate-400">{b.code}</span></td>
+                  <td className="text-right tabular-nums">{formatIDR(b.disbursed)}</td>
+                  <td className="text-right tabular-nums">{formatIDR(b.admin_income)}</td>
+                  <td className="text-right tabular-nums">{formatIDR(b.fee_income)}</td>
+                  <td className="text-right tabular-nums font-semibold text-blue-700">{formatIDR(b.total_income)}</td>
+                  <td className="text-right tabular-nums">{formatIDR(b.outstanding)}</td>
                   <td className="text-right">{b.items_stored} unit</td>
                 </tr>
               ))}
@@ -189,13 +189,13 @@ export const Reports: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Arus kas harian */}
-        <Card className="lg:col-span-2 space-y-3 bg-white border border-slate-200 shadow-sm">
+        <Card className="lg:col-span-2 space-y-3 bg-white border border-slate-200">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-800">Arus Kas Harian</h3>
-            <div className="flex items-center gap-3 text-[11px] text-slate-500">
+            <div className="flex items-center gap-3 text-[12px] text-slate-500">
               <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-orange-600" />Pencairan</span>
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-600" />Pembayaran masuk</span>
-              <button onClick={exportDaily} disabled={!rep} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2 py-0.5 font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer">
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-blue-600" />Pembayaran masuk</span>
+              <button onClick={exportDaily} disabled={!rep} className="inline-flex items-center gap-1 rounded-lg border border-blue-300 px-2 py-0.5 font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-40 cursor-pointer">
                 <Download className="h-3 w-3" /> CSV
               </button>
             </div>
@@ -208,11 +208,11 @@ export const Reports: React.FC = () => {
                   <div key={d.day} className="flex h-48 min-w-[18px] flex-1 items-end gap-[2px]" title={`${d.day}\nPencairan ${formatIDR(d.disbursed)}\nPembayaran ${formatIDR(d.collected)}`}>
                     {[
                       { v: d.disbursed, cls: 'bg-orange-600', txt: 'text-orange-700' },
-                      { v: d.collected, cls: 'bg-emerald-600', txt: 'text-emerald-700' },
+                      { v: d.collected, cls: 'bg-blue-600', txt: 'text-blue-700' },
                     ].map((bar, i) => (
                       <div key={i} className="relative flex h-full flex-1 flex-col justify-end">
                         {bar.v > 0 && (
-                          <span className={`mx-auto mb-1 whitespace-nowrap text-[9px] font-bold leading-none [writing-mode:vertical-rl] rotate-180 ${bar.txt}`}>{short(bar.v)}</span>
+                          <span className={`mx-auto mb-1 whitespace-nowrap text-[11px] font-semibold leading-none [writing-mode:vertical-rl] rotate-180 ${bar.txt}`}>{short(bar.v)}</span>
                         )}
                         <div className={`rounded-t ${bar.cls}`} style={{ height: `${(bar.v / maxDaily) * 72}%` }} />
                       </div>
@@ -223,27 +223,27 @@ export const Reports: React.FC = () => {
             </div>
             <div className="flex gap-[3px] pt-1" style={{ minWidth: `${(rep?.daily.length || 0) * 22}px` }}>
               {(rep?.daily || []).map((d, i) => (
-                <span key={d.day} className="min-w-[18px] flex-1 text-center text-[9px] text-slate-400">
+                <span key={d.day} className="min-w-[18px] flex-1 text-center text-[11px] text-slate-400">
                   {i === 0 || new Date(d.day).getDate() === 1 || i % 5 === 0 || i === (rep?.daily.length || 0) - 1 ? new Date(d.day + 'T00:00:00').getDate() : ''}
                 </span>
               ))}
             </div>
           </div>
-          <p className="text-[11px] text-slate-400">Angka di bawah batang = tanggal. Arahkan kursor ke batang untuk rincian per hari.</p>
+          <p className="text-[12px] text-slate-400">Angka di bawah batang = tanggal. Arahkan kursor ke batang untuk rincian per hari.</p>
         </Card>
 
         {/* Komposisi agunan */}
-        <Card className="space-y-3 bg-white border border-slate-200 shadow-sm">
+        <Card className="space-y-3 bg-white border border-slate-200">
           <h3 className="text-sm font-semibold text-slate-800">Komposisi Agunan Aktif</h3>
-          {(rep?.categories || []).length === 0 && <p className="text-xs text-slate-400">Belum ada gadai aktif.</p>}
+          {(rep?.categories || []).length === 0 && <p className="text-[13px] text-slate-400">Belum ada gadai aktif.</p>}
           {(rep?.categories || []).map((c) => (
-            <div key={c.category} className="space-y-1 text-xs">
+            <div key={c.category} className="space-y-1 text-[13px]">
               <div className="flex justify-between">
                 <span className="font-medium text-slate-700">{c.category}</span>
                 <span className="text-slate-500">{c.count} unit · {formatIDR(c.principal)}</span>
               </div>
               <div className="h-2 rounded-full bg-slate-100">
-                <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${(c.count / (totalCat || 1)) * 100}%` }} />
+                <div className="h-2 rounded-full bg-blue-500" style={{ width: `${(c.count / (totalCat || 1)) * 100}%` }} />
               </div>
             </div>
           ))}
@@ -251,13 +251,13 @@ export const Reports: React.FC = () => {
       </div>
 
       {/* Export data mentah */}
-      <Card className="flex flex-wrap items-center gap-3 bg-white border border-slate-200 shadow-sm">
-        <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
-        <span className="text-xs font-semibold text-slate-800">Download data periode ini (CSV, buka di Excel):</span>
-        <button onClick={exportTransactions} disabled={!!exporting} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
+      <Card className="flex flex-wrap items-center gap-3 bg-white border border-slate-200">
+        <FileSpreadsheet className="h-5 w-5 text-blue-600" />
+        <span className="text-[13px] font-semibold text-slate-800">Download data periode ini (CSV, buka di Excel):</span>
+        <button onClick={exportTransactions} disabled={!!exporting} className="rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40 cursor-pointer">
           {exporting === 'trx' ? 'Menyiapkan...' : 'Daftar Transaksi'}
         </button>
-        <button onClick={exportPayments} disabled={!!exporting} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 cursor-pointer">
+        <button onClick={exportPayments} disabled={!!exporting} className="rounded-lg bg-blue-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:opacity-40 cursor-pointer">
           {exporting === 'pay' ? 'Menyiapkan...' : 'Daftar Pembayaran'}
         </button>
       </Card>

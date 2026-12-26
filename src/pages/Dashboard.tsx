@@ -1,14 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight, CalendarDays, CircleAlert, PackageCheck, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { NativeDonut, NativeTrendChart } from '../components/charts/NativeCharts';
+import { NativeTrendChart } from '../components/charts/NativeCharts';
 import { Skeleton } from '../components/ui/Skeleton';
 import { dashboardApi, reportApi, ReportSummary } from '../services/endpoints';
 import { useRefreshOnActivate } from '../utils/dataSync';
 import { useAuthStore } from '../store/authStore';
 import { DashboardSummary } from '../types';
 
-const CATEGORY_COLORS = ['#126447', '#3b7c6a', '#bd8124', '#64748b', '#b4533c', '#7c3aed'];
 const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -50,10 +48,10 @@ export const Dashboard: React.FC = () => {
     pembayaran: d.collected,
   }));
   const catTotal = (report?.categories || []).reduce((n, c) => n + c.count, 0);
-  const categoryData = (report?.categories || []).map((c, i) => ({
+  const categoryData = (report?.categories || []).map((c) => ({
     name: c.category,
     value: catTotal ? Math.round((c.count / catTotal) * 100) : 0,
-    color: CATEGORY_COLORS[i % CATEGORY_COLORS.length],
+    count: c.count,
   }));
 
   const coverageRatio = useMemo(() => {
@@ -82,165 +80,110 @@ export const Dashboard: React.FC = () => {
     );
   }
 
+  const kpis = [
+    { label: 'Pinjaman berjalan', value: formatIDR(summary?.total_loan_outstanding || 0), note: `${summary?.active_loans_count || 0} gadai aktif` },
+    { label: 'Pendapatan bulan ini', value: formatIDR(summary?.income_month || 0), note: `Total sejak awal ${formatIDR(summary?.income_total || 0)}` },
+    { label: 'Uang masuk hari ini', value: formatIDR(summary?.today_payment || 0), note: 'Perpanjangan dan pelunasan' },
+    { label: 'Uang keluar hari ini', value: formatIDR(summary?.today_net_cash_out || 0), note: `Pokok ${formatIDR(summary?.today_disbursement || 0)}` },
+  ];
+
+  const facts: { label: string; value: string; to?: string }[] = [
+    { label: 'Nilai taksiran agunan', value: formatIDR(summary?.total_asset_market_value || 0) },
+    { label: 'Agunan dibanding pinjaman', value: coverageRatio ? `${coverageRatio}%` : '-' },
+    { label: 'Admin awal bulan ini', value: formatIDR(summary?.income_admin_awal || 0) },
+    { label: 'Admin perpanjangan bulan ini', value: formatIDR(summary?.income_extensions || 0) },
+    { label: 'Barang di gudang', value: String(summary?.stored_assets_count || 0), to: '/inventory' },
+    { label: 'Nasabah terdaftar', value: String(summary?.total_customers || 0), to: '/customers' },
+    { label: 'Gadai selesai', value: String(summary?.completed_loans_count || 0) },
+  ];
+
+  const overdue = summary?.overdue_count || 0;
+
   return (
-    <div className="animate-fade-in space-y-7">
-      <div className="flex flex-col gap-4 border-b border-slate-300 pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="page-title">Dashboard Operasional</h1>
-          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-slate-600">
-            Ringkasan pinjaman berjalan, agunan, dan arus kas dari data transaksi.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600">
-          <CalendarDays className="h-4 w-4 text-[#126447]" strokeWidth={1.8} />
-          <span className="capitalize">{currentDate}</span>
-        </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="page-title">Dashboard</h1>
+        <p className="text-[13px] text-slate-500">{currentDate}</p>
       </div>
 
-      <section className="overflow-hidden rounded-[10px] bg-[#17261f] text-white" aria-labelledby="portfolio-title">
-        <div className="grid lg:grid-cols-[1.35fr_2fr]">
-          <div className="border-b border-white/10 p-6 sm:p-8 lg:border-b-0 lg:border-r">
-            <p id="portfolio-title" className="eyebrow text-emerald-200/65">
-              Total Outstanding
-            </p>
-            <p className="mt-4 text-[clamp(2rem,4vw,3.4rem)] font-medium leading-none tracking-[-0.05em] tabular-nums">
-              {formatIDR(summary?.total_loan_outstanding || 0)}
-            </p>
-            <div className="mt-8 flex items-center gap-2 text-[11px] text-emerald-100/70">
-              <ArrowUpRight className="h-4 w-4 text-emerald-300" />
-              <span>Portofolio aktif terpantau lintas cabang</span>
-            </div>
-          </div>
+      {overdue > 0 && (
+        <Link to="/overdue" className="flex items-center justify-between gap-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800 hover:bg-red-100">
+          <span><strong className="font-semibold">{overdue} gadai</strong> sudah lewat jatuh tempo</span>
+          <span className="shrink-0 font-medium">Lihat daftar</span>
+        </Link>
+      )}
 
-          <div className="grid grid-cols-2 sm:grid-cols-4">
-            <div className="border-b border-r border-white/10 p-5 sm:border-b-0 sm:p-6">
-              <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">Gadai Aktif</p>
-              <p className="mt-3 text-2xl font-semibold tracking-[-0.03em] tabular-nums">{summary?.active_loans_count || 0}</p>
-              <p className="mt-2 text-[10px] text-white/45">kontrak berjalan</p>
-            </div>
-            <div className="border-b border-white/10 p-5 sm:border-b-0 sm:border-r sm:p-6">
-              <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">Nilai Agunan</p>
-              <p className="mt-3 text-[15px] font-semibold leading-snug tabular-nums">{formatIDR(summary?.total_asset_market_value || 0)}</p>
-              <p className="mt-2 text-[10px] text-white/45">harga taksiran · {coverageRatio}% dari pinjaman</p>
-            </div>
-            <div className="border-r border-white/10 p-5 sm:p-6">
-              <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">Pendapatan Bulan Ini</p>
-              <p className="mt-3 text-[15px] font-semibold leading-snug tabular-nums">{formatIDR(summary?.income_month || 0)}</p>
-              <p className="mt-2 text-[10px] leading-relaxed text-white/45" title="Biaya admin 10% saat pencairan + biaya admin tiap perpanjangan / periode telat">
-                admin awal {formatIDR(summary?.income_admin_awal || 0)}
-                <br />
-                perpanjangan {formatIDR(summary?.income_extensions || 0)}
-                <br />
-                total sejak awal {formatIDR(summary?.income_total || 0)}
-              </p>
-            </div>
-            <div className="p-5 sm:p-6">
-              <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-white/45">Lewat Jatuh Tempo</p>
-              <p className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-[#ffb4a3] tabular-nums">{summary?.overdue_count || 0}</p>
-              <Link to="/overdue" className="mt-2 inline-flex items-center gap-1 text-[10px] text-[#ffb4a3] hover:text-white">
-                Tinjau risiko <ArrowRight className="h-3 w-3" />
-              </Link>
-            </div>
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan">
+        {kpis.map((kpi) => (
+          <div key={kpi.label} className="rounded-lg border border-slate-200 bg-white p-5">
+            <p className="text-[13px] text-slate-500">{kpi.label}</p>
+            <p className="mt-2 truncate text-[22px] font-semibold leading-tight text-slate-900" title={kpi.value}>{kpi.value}</p>
+            <p className="mt-1.5 truncate text-[12px] text-slate-500">{kpi.note}</p>
           </div>
-        </div>
-
-        <div className="grid border-t border-white/10 sm:grid-cols-3">
-          {[
-            ['Uang Keluar Hari Ini', `${formatIDR(summary?.today_net_cash_out || 0)} (pokok ${formatIDR(summary?.today_disbursement || 0)})`],
-            ['Uang Masuk Hari Ini', formatIDR(summary?.today_payment || 0)],
-            ['Pinjaman Selesai', `${summary?.completed_loans_count || 0} kontrak`],
-          ].map(([label, value], index) => (
-            <div key={label} className={`flex items-center justify-between px-6 py-4 ${index < 2 ? 'border-b border-white/10 sm:border-b-0 sm:border-r' : ''}`}>
-              <span className="text-[10px] font-medium uppercase tracking-[0.1em] text-white/45">{label}</span>
-              <span className="text-[12px] font-semibold tabular-nums">{value}</span>
-            </div>
-          ))}
-        </div>
+        ))}
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(310px,0.85fr)]">
-        <section className="rounded-[10px] border border-slate-200 bg-white" aria-labelledby="cashflow-title">
-          <div className="flex flex-col gap-4 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div>
-              <h2 id="cashflow-title" className="text-[14px] font-semibold text-slate-950">Arus kas 7 hari</h2>
-              <p className="mt-1 text-[11px] text-slate-500">Pencairan dibanding pembayaran masuk</p>
-            </div>
-            <div className="flex gap-4 text-[10px] font-medium text-slate-600">
-              <span className="flex items-center gap-1.5"><span className="h-1 w-5 rounded-full bg-[#ea580c]" />Pencairan</span>
-              <span className="flex items-center gap-1.5"><span className="h-1 w-5 rounded-full bg-[#059669]" />Pembayaran</span>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
+        <section className="rounded-lg border border-slate-200 bg-white p-5" aria-labelledby="cashflow-title">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="cashflow-title" className="text-[15px] font-semibold text-slate-900">Arus kas 7 hari terakhir</h2>
+            <div className="flex gap-4 text-[12px] text-slate-600">
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#f97316]" />Pencairan</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#2563eb]" />Pembayaran</span>
             </div>
           </div>
-
-          <div className="h-[330px] px-2 pb-4 pt-6 sm:px-5">
+          <div className="mt-4 h-[290px]">
             {reportDenied ? (
-              <p className="pt-20 text-center text-xs text-slate-400">Grafik arus kas hanya untuk Admin / Manager.</p>
-            ) : trendData.length === 0 ? (
-              <p className="pt-20 text-center text-xs text-slate-400">Memuat grafik...</p>
+              <p className="pt-24 text-center text-[13px] text-slate-500">Grafik hanya untuk Owner, Manager, dan Admin.</p>
+            ) : !report ? (
+              <p className="pt-24 text-center text-[13px] text-slate-500">Memuat grafik…</p>
+            ) : trendData.every((d) => !d.pencairan && !d.pembayaran) ? (
+              <p className="pt-24 text-center text-[13px] text-slate-500">Belum ada pencairan atau pembayaran dalam 7 hari terakhir.</p>
             ) : (
-            <NativeTrendChart
-              labels={trendData.map((item) => item.name)}
-              series={[
-                { name: 'Pencairan', values: trendData.map((item) => item.pencairan), color: '#ea580c', fill: '#fdba74' },
-                { name: 'Pembayaran', values: trendData.map((item) => item.pembayaran), color: '#059669', fill: '#6ee7b7' },
-              ]}
-              formatValue={formatIDR}
-              ariaLabel="Grafik pencairan dan pembayaran selama tujuh hari"
-            />
+              <NativeTrendChart
+                labels={trendData.map((item) => item.name)}
+                series={[
+                  { name: 'Pencairan', values: trendData.map((item) => item.pencairan), color: '#f97316' },
+                  { name: 'Pembayaran', values: trendData.map((item) => item.pembayaran), color: '#2563eb' },
+                ]}
+                formatValue={formatIDR}
+                ariaLabel="Grafik pencairan dan pembayaran selama tujuh hari"
+              />
             )}
           </div>
         </section>
 
-        <section className="rounded-[10px] border border-slate-200 bg-white" aria-labelledby="category-title">
-          <div className="border-b border-slate-200 px-5 py-4 sm:px-6">
-            <h2 id="category-title" className="text-[14px] font-semibold text-slate-950">Komposisi agunan</h2>
-            <p className="mt-1 text-[11px] text-slate-500">Sebaran barang pada gadai aktif</p>
-          </div>
-          <div className="grid items-center gap-3 p-5 sm:grid-cols-[150px_1fr] xl:grid-cols-1 2xl:grid-cols-[150px_1fr]">
-            <div className="mx-auto">
-              <NativeDonut items={categoryData} value={catTotal} label="gadai aktif" />
-            </div>
-            <div className="space-y-2.5">
-              {categoryData.length === 0 && <p className="text-[11px] text-slate-400">{reportDenied ? 'Hanya untuk Admin / Manager.' : 'Belum ada gadai aktif.'}</p>}
-              {categoryData.map((category) => (
-                <div key={category.name} className="flex items-center justify-between gap-3 text-[11px]">
-                  <span className="flex items-center gap-2 text-slate-600">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: category.color }} />
-                    {category.name}
-                  </span>
-                  <span className="font-semibold text-slate-900 tabular-nums">{category.value}%</span>
-                </div>
-              ))}
-            </div>
-          </div>
+        <section className="rounded-lg border border-slate-200 bg-white p-5" aria-labelledby="facts-title">
+          <h2 id="facts-title" className="text-[15px] font-semibold text-slate-900">Rincian</h2>
+          <dl className="mt-3 divide-y divide-slate-100 text-[13px]">
+            {facts.map((fact) => (
+              <div key={fact.label} className="flex justify-between gap-4 py-2.5">
+                <dt className="text-slate-500">{fact.to ? <Link to={fact.to} className="hover:text-blue-700 hover:underline">{fact.label}</Link> : fact.label}</dt>
+                <dd className="text-right font-medium text-slate-900">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       </div>
 
-      <section className="grid border-y border-slate-300 md:grid-cols-3" aria-label="Ringkasan operasional">
-        <Link to="/customers" className="group flex items-center gap-4 border-b border-slate-300 px-2 py-5 transition-colors duration-150 hover:bg-white md:border-b-0 md:border-r md:px-5">
-          <Users className="h-5 w-5 text-[#126447]" strokeWidth={1.7} />
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] uppercase tracking-[0.12em] text-slate-500">Nasabah Terdaftar</p>
-            <p className="mt-1 text-lg font-semibold text-slate-950 tabular-nums">{summary?.total_customers || 0}</p>
-          </div>
-          <ArrowRight className="h-4 w-4 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#126447]" />
-        </Link>
-        <Link to="/inventory" className="group flex items-center gap-4 border-b border-slate-300 px-2 py-5 transition-colors duration-150 hover:bg-white md:border-b-0 md:border-r md:px-5">
-          <PackageCheck className="h-5 w-5 text-[#126447]" strokeWidth={1.7} />
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] uppercase tracking-[0.12em] text-slate-500">Barang di Gudang</p>
-            <p className="mt-1 text-lg font-semibold text-slate-950 tabular-nums">{summary?.stored_assets_count || 0}</p>
-          </div>
-          <ArrowRight className="h-4 w-4 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#126447]" />
-        </Link>
-        <Link to="/overdue" className="group flex items-center gap-4 px-2 py-5 transition-colors duration-150 hover:bg-white md:px-5">
-          <CircleAlert className="h-5 w-5 text-[#b42318]" strokeWidth={1.7} />
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] uppercase tracking-[0.12em] text-slate-500">Butuh Tindakan</p>
-            <p className="mt-1 text-lg font-semibold text-[#b42318] tabular-nums">{summary?.overdue_count || 0}</p>
-          </div>
-          <ArrowRight className="h-4 w-4 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#b42318]" />
-        </Link>
-      </section>
+      {categoryData.length > 0 && (
+        <section className="rounded-lg border border-slate-200 bg-white p-5" aria-labelledby="category-title">
+          <h2 id="category-title" className="text-[15px] font-semibold text-slate-900">Jenis barang pada gadai aktif</h2>
+          <ul className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+            {categoryData.map((category) => (
+              <li key={category.name} className="text-[13px]">
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-700">{category.name}</span>
+                  <span className="text-slate-500">{category.count} barang, {category.value}%</span>
+                </div>
+                <div className="mt-1.5 h-1.5 rounded-full bg-slate-100">
+                  <div className="h-1.5 rounded-full bg-blue-600" style={{ width: `${category.value}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 };

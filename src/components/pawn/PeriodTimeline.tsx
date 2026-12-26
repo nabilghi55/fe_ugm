@@ -13,14 +13,14 @@ export const PeriodTimeline: React.FC<{ pawn: PawnTransaction }> = ({ pawn }) =>
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
         <span className="font-semibold text-slate-800">Periode & Arus Kas Biaya Admin</span>
         <span className="text-slate-500">
           Perpanjangan dipakai <strong className="text-slate-800">{Math.min(used, MAX_EXTENSIONS)}/{MAX_EXTENSIONS}</strong>
           {used >= MAX_EXTENSIONS && <span className="ml-1 font-semibold text-rose-600">· batas habis, wajib pelunasan</span>}
         </span>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-slate-200">
+      <div className="overflow-x-auto rounded-md border border-slate-200">
         <table className="data-table min-w-[620px]">
           <colgroup>
             <col style={{ width: '20%' }} /><col style={{ width: '27%' }} /><col style={{ width: '16%' }} /><col style={{ width: '15%' }} /><col style={{ width: '22%' }} />
@@ -35,11 +35,11 @@ export const PeriodTimeline: React.FC<{ pawn: PawnTransaction }> = ({ pawn }) =>
                 <tr key={`${p.index}-${p.start.toISOString()}`} className={p.status === 'DUE' ? 'bg-rose-50/60' : ''}>
                   <td className="font-semibold text-slate-800">{p.label}</td>
                   <td className="text-slate-600">{fmtDate(p.start)} – {fmtDate(p.end)}</td>
-                  <td className="text-right font-mono">{formatIDR(p.fee)}</td>
-                  <td><span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${meta.cls}`}>{meta.label}</span></td>
-                  <td className="text-[11px] text-slate-500">
+                  <td className="text-right tabular-nums">{formatIDR(p.fee)}</td>
+                  <td><span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.cls}`}>{meta.label}</span></td>
+                  <td className="text-[12px] text-slate-500">
                     {p.paidAt ? fmtDate(p.paidAt) : '-'}
-                    {p.paymentNumber && <span className="block font-mono text-[10px] text-slate-400 truncate">{p.paymentNumber}</span>}
+                    {p.paymentNumber && <span className="block tabular-nums text-[11px] text-slate-400 truncate">{p.paymentNumber}</span>}
                   </td>
                 </tr>
               );
@@ -47,9 +47,9 @@ export const PeriodTimeline: React.FC<{ pawn: PawnTransaction }> = ({ pawn }) =>
           </tbody>
         </table>
       </div>
-      <div className="flex justify-between rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs">
+      <div className="flex justify-between rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-[13px]">
         <span className="text-slate-600">Total biaya admin sudah dibayar ({paid.length} periode)</span>
-        <span className="font-mono font-bold text-emerald-700">{formatIDR(totalPaid)}</span>
+        <span className="tabular-nums font-semibold text-blue-700">{formatIDR(totalPaid)}</span>
       </div>
     </div>
   );

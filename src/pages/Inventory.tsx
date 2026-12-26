@@ -27,6 +27,13 @@ const getStatusVariant = (status: string): 'default' | 'success' | 'warning' | '
   return 'default';
 };
 
+const STORAGE_LABELS: Record<string, string> = {
+  STORED: 'Tersimpan',
+  HOLD: 'Ditahan',
+  OVERDUE: 'Telat',
+  RELEASED: 'Sudah diambil',
+};
+
 export const Inventory: React.FC = () => {
   const [items, setItems] = useState<InventoryType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,12 +109,11 @@ export const Inventory: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in font-sans">
+    <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-700">Chain of custody</p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Inventori tiga gudang</h1>
-          <p className="mt-1 text-xs text-slate-500">Cari lokasi fisik, cocokkan label, dan telusuri QR barang gadai.</p>
+          <h1 className="page-title">Gudang</h1>
+          <p className="mt-1 text-[13px] text-slate-500">Cari lokasi fisik, cocokkan label, dan telusuri QR barang gadai.</p>
         </div>
         <button
           type="button"
@@ -116,7 +122,7 @@ export const Inventory: React.FC = () => {
             setScanResult(null);
             setIsScannerOpen(true);
           }}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-slate-950 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-blue-700"
         >
           <ScanLine className="h-4 w-4" />
           Scan / masukkan kode
@@ -131,7 +137,7 @@ export const Inventory: React.FC = () => {
             onClick={() => setWarehouseFilter(warehouseFilter === warehouse.name ? 'ALL' : warehouse.name)}
             className={`border p-4 text-left transition-colors ${
               warehouseFilter === warehouse.name
-                ? 'border-emerald-500 bg-emerald-50'
+                ? 'border-blue-500 bg-blue-50'
                 : 'border-slate-200 bg-white hover:border-slate-400'
             }`}
           >
@@ -139,20 +145,20 @@ export const Inventory: React.FC = () => {
               <span className="grid h-8 w-8 place-items-center border border-slate-200 bg-slate-50 text-slate-700">
                 <Warehouse className="h-4 w-4" />
               </span>
-              <span className="font-mono text-[10px] font-semibold text-slate-400">0{index + 1}</span>
+              <span className="tabular-nums text-[11px] font-semibold text-slate-400">0{index + 1}</span>
             </div>
             <p className="text-sm font-semibold text-slate-900">{warehouse.name}</p>
-            <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+            <div className="mt-1 flex items-center justify-between text-[13px] text-slate-500">
               <span>{warehouse.count} barang tercatat</span>
               <span className={warehouse.exceptions ? 'font-semibold text-rose-700' : 'text-slate-400'}>
-                {warehouse.exceptions} exception
+                {warehouse.exceptions} perlu dicek
               </span>
             </div>
           </button>
         ))}
       </div>
 
-      <Card className="border border-slate-200 bg-white p-4 shadow-sm">
+      <Card className="border border-slate-200 bg-white p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <label className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -160,47 +166,47 @@ export const Inventory: React.FC = () => {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Cari QR, serial/IMEI, barang, rak, box, atau nomor gadai…"
-              className="h-10 w-full border border-slate-200 bg-slate-50 pl-10 pr-3 text-xs text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white"
+              className="h-10 w-full border border-slate-200 bg-slate-50 pl-10 pr-3 text-[13px] text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white"
             />
           </label>
           <select
             value={warehouseFilter}
             onChange={(event) => setWarehouseFilter(event.target.value)}
-            className="h-10 border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500"
+            className="h-10 border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-blue-500"
           >
             <option value="ALL">Semua gudang</option>
             {warehouses.slice(0, 3).map((warehouse) => (
               <option key={warehouse.name} value={warehouse.name}>{warehouse.name}</option>
             ))}
           </select>
-          <span className="whitespace-nowrap text-xs text-slate-500">{filteredItems.length} hasil</span>
+          <span className="whitespace-nowrap text-[13px] text-slate-500">{filteredItems.length} hasil</span>
         </div>
       </Card>
 
       {loading ? (
-        <Card className="border border-slate-200 bg-white py-14 text-center text-xs text-slate-500">Memuat inventori…</Card>
+        <Card className="border border-slate-200 bg-white py-14 text-center text-[13px] text-slate-500">Memuat inventori…</Card>
       ) : filteredItems.length === 0 ? (
         <Card className="border border-dashed border-slate-300 bg-slate-50 py-14 text-center">
           <Box className="mx-auto mb-3 h-6 w-6 text-slate-400" />
           <p className="text-sm font-semibold text-slate-800">Barang tidak ditemukan</p>
-          <p className="mt-1 text-xs text-slate-500">Periksa kata kunci atau pilih semua gudang.</p>
+          <p className="mt-1 text-[13px] text-slate-500">Periksa kata kunci atau pilih semua gudang.</p>
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filteredItems.map((item) => (
-          <Card key={item.id} className="space-y-4 border border-slate-200 bg-white shadow-sm transition-colors hover:border-slate-400">
+          <Card key={item.id} className="space-y-4 border border-slate-200 bg-white transition-colors hover:border-slate-400">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <span className="font-mono text-xs font-bold text-emerald-700">{item.qr_code}</span>
-              <Badge variant={getStatusVariant(item.status)}>{item.status}</Badge>
+              <span className="tabular-nums text-[13px] font-semibold text-blue-700">{item.qr_code}</span>
+              <Badge variant={getStatusVariant(item.status)}>{STORAGE_LABELS[item.status] || item.status}</Badge>
             </div>
 
-            <div className="space-y-2 text-xs">
+            <div className="space-y-2 text-[13px]">
               <div className="flex items-center space-x-2 text-slate-600">
-                <Warehouse className="w-4 h-4 text-emerald-600" />
+                <Warehouse className="w-4 h-4 text-blue-600" />
                 <span>Hub: <strong className="text-slate-800">{getWarehouseHub(item.warehouse)}</strong></span>
               </div>
               <div className="flex items-center space-x-2 text-slate-600">
-                <MapPin className="w-4 h-4 text-teal-600" />
+                <MapPin className="w-4 h-4 text-blue-600" />
                 <span>Lokasi: <strong className="text-slate-800">{item.warehouse} · {item.rack} / {item.box}</strong></span>
               </div>
               <div className="flex items-center space-x-2 text-slate-600">
@@ -211,9 +217,9 @@ export const Inventory: React.FC = () => {
 
             <button
               onClick={() => setSelectedQR(item.qr_code)}
-              className="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center justify-center space-x-2 border border-emerald-200 cursor-pointer transition-colors"
+              className="w-full py-2 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-800 text-[13px] font-semibold flex items-center justify-center space-x-2 border border-blue-200 cursor-pointer transition-colors"
             >
-              <QrCode className="w-4 h-4 text-emerald-600" />
+              <QrCode className="w-4 h-4 text-blue-600" />
               <span>Lihat label & QR</span>
             </button>
           </Card>
@@ -221,7 +227,7 @@ export const Inventory: React.FC = () => {
         </div>
       )}
 
-      <div className="grid gap-3 border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 md:grid-cols-[auto_1fr]">
+      <div className="grid gap-3 border border-amber-200 bg-amber-50 p-4 text-[13px] text-amber-950 md:grid-cols-[auto_1fr]">
         <AlertTriangle className="h-5 w-5 text-amber-700" />
         <div>
           <p className="font-semibold">QR bukan satu-satunya bukti identitas barang.</p>
@@ -275,11 +281,11 @@ export const Inventory: React.FC = () => {
               </div>
 
               <div className="flex items-center justify-between pt-2">
-                <p className="text-[11px] text-slate-500">Gunakan label stiker tahan air untuk mencegah pudar & tertukar.</p>
+                <p className="text-[12px] text-slate-500">Gunakan label stiker tahan air untuk mencegah pudar & tertukar.</p>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 cursor-pointer shadow-sm transition-colors"
+                  className="px-4 py-2 rounded-md bg-blue-700 text-white text-[13px] font-semibold hover:bg-blue-800 cursor-pointer transition-colors"
                 >
                   Cetak Stiker Label
                 </button>
@@ -292,7 +298,7 @@ export const Inventory: React.FC = () => {
       <Modal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} title="Temukan barang dari QR / barcode" maxWidth="md">
         <div className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">Kode label</label>
+            <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">Kode label</label>
             <div className="flex gap-2">
               <input
                 autoFocus
@@ -302,30 +308,30 @@ export const Inventory: React.FC = () => {
                   if (event.key === 'Enter') handleScanLookup();
                 }}
                 placeholder="Contoh: QR-UGM-000123"
-                className="h-10 min-w-0 flex-1 border border-slate-200 bg-slate-50 px-3 font-mono text-xs text-slate-900 outline-none focus:border-emerald-500 focus:bg-white"
+                className="h-10 min-w-0 flex-1 border border-slate-200 bg-slate-50 px-3 tabular-nums text-[13px] text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
               />
               <button
                 type="button"
                 onClick={handleScanLookup}
                 disabled={!scanCode.trim() || scanLoading}
-                className="h-10 bg-emerald-700 px-4 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-10 bg-blue-700 px-4 text-[13px] font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {scanLoading ? 'Mencari…' : 'Verifikasi'}
               </button>
             </div>
-            <p className="mt-2 text-[11px] text-slate-500">Scanner USB dapat langsung mengisi kolom ini lalu menekan Enter.</p>
+            <p className="mt-2 text-[12px] text-slate-500">Scanner USB dapat langsung mengisi kolom ini lalu menekan Enter.</p>
           </div>
 
           {scanResult && (
-            <div className="border border-emerald-200 bg-emerald-50 p-4">
+            <div className="border border-blue-200 bg-blue-50 p-4">
               <div className="mb-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-emerald-900">
+                <div className="flex items-center gap-2 text-blue-900">
                   <ShieldCheck className="h-5 w-5" />
                   <span className="text-sm font-semibold">Label terdaftar</span>
                 </div>
-                <Badge variant={getStatusVariant(scanResult.status)}>{scanResult.status}</Badge>
+                <Badge variant={getStatusVariant(scanResult.status)}>{STORAGE_LABELS[scanResult.status] || scanResult.status}</Badge>
               </div>
-              <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-xs">
+              <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2 text-[13px]">
                 <dt className="text-slate-500">Barang</dt>
                 <dd className="font-semibold text-slate-900">{getAssetDisplayName(scanResult.asset?.brand, scanResult.asset?.model)}</dd>
                 <dt className="text-slate-500">Gudang</dt>
@@ -333,7 +339,7 @@ export const Inventory: React.FC = () => {
                 <dt className="text-slate-500">Posisi</dt>
                 <dd className="font-semibold text-slate-900">{scanResult.warehouse} · {scanResult.rack} / {scanResult.box}</dd>
                 <dt className="text-slate-500">Serial / IMEI</dt>
-                <dd className="font-mono text-slate-900">{scanResult.asset?.serial_number || '—'}</dd>
+                <dd className="tabular-nums text-slate-900">{scanResult.asset?.serial_number || '—'}</dd>
               </dl>
             </div>
           )}

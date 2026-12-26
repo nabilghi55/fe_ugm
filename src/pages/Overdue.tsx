@@ -64,18 +64,18 @@ export const Overdue: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6 animate-fade-in font-sans">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Pengingat Jatuh Tempo & Perpanjangan</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="page-title">Jatuh Tempo</h1>
+          <p className="text-[13px] text-slate-500">
             Siklus gadai {CYCLE_DAYS} hari. Pengingat muncul mulai H-{REMIND_BEFORE_DAYS} sebelum jatuh tempo, di setiap siklus perpanjangan.
           </p>
         </div>
         <button
           type="button"
           onClick={load}
-          className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 cursor-pointer"
+          className="px-3 py-2 rounded-md bg-white border border-slate-200 text-slate-700 text-[13px] font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Muat Ulang
@@ -89,35 +89,26 @@ export const Overdue: React.FC = () => {
             key={s.key}
             type="button"
             onClick={() => setFilter(filter === s.key ? 'ALL' : s.key)}
-            className={`text-left rounded-2xl border bg-white p-4 transition-colors cursor-pointer ${
-              filter === s.key ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-slate-200 hover:border-slate-300'
+            className={`text-left rounded-lg border bg-white p-4 transition-colors cursor-pointer ${
+              filter === s.key ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200 hover:border-slate-300'
             }`}
           >
-            <p className="text-xs text-slate-500">{s.label}</p>
-            <p className={`text-2xl font-extrabold ${s.color}`}>{counts[s.key]}</p>
+            <p className="text-[13px] text-slate-500">{s.label}</p>
+            <p className={`mt-1 text-[22px] font-semibold ${s.color}`}>{counts[s.key]}</p>
           </button>
         ))}
       </div>
 
-      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-xs text-amber-900">
-        <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-600" />
-        <p>
-          Tiap perpanjangan +{CYCLE_DAYS} hari dengan biaya admin 10% dari pokok, maksimal {MAX_EXTENSIONS}x. Klik{' '}
-          <strong>WA Nasabah</strong> untuk mengirim pengingat, atau <strong>Proses</strong> untuk membuka transaksi dan memproses
-          perpanjangan/pelunasan.
-        </p>
-      </div>
-
-      <Card className="overflow-hidden p-0 bg-white border border-slate-200 shadow-sm">
+      <Card className="overflow-hidden p-0 bg-white border border-slate-200">
         <div className="overflow-x-auto">
           <table className="data-table sticky-actions min-w-[1000px]">
             <colgroup>
-            <col style={{ width: '15%' }} />
-            <col style={{ width: '17%' }} />
-            <col style={{ width: '18%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '22%' }} />
+            <col style={{ width: '212px' }} />
+            <col />
+            <col />
+            <col style={{ width: '140px' }} />
+            <col style={{ width: '130px' }} />
+            <col style={{ width: '250px' }} />
             </colgroup>
             <thead>
               <tr>
@@ -133,24 +124,24 @@ export const Overdue: React.FC = () => {
               {shown.map((r) => (
                 <tr key={r.pawn.id} className={levelStyle[r.level].row}>
                   <td>
-                    <span className="font-mono font-bold text-slate-900 block">{r.pawn.pawn_number}</span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="tabular-nums font-semibold text-slate-900 block">{r.pawn.pawn_number}</span>
+                    <span className="text-[12px] text-slate-500">
                       {currentPeriodLabel(r.pawn)}
                       {r.extensionCount >= MAX_EXTENSIONS && <span className="ml-1 font-semibold text-rose-600">· wajib lunas</span>}
                     </span>
                   </td>
                   <td>
                     <span className="font-semibold text-slate-900 block">{r.pawn.customer?.full_name || '-'}</span>
-                    <span className="text-[11px] text-slate-500 font-mono">{r.pawn.customer?.phone || '-'}</span>
+                    <span className="text-[12px] text-slate-500 tabular-nums">{r.pawn.customer?.phone || '-'}</span>
                   </td>
                   <td className="font-medium text-slate-800">{r.assetName}</td>
-                  <td className="font-mono">
+                  <td className="tabular-nums">
                     <span className="block font-semibold text-slate-900">{formatIDR(r.pawn.principal_amount)}</span>
-                    <span className="text-[11px] text-rose-700">{formatIDR(r.extensionFee)}</span>
+                    <span className="text-[12px] text-rose-700">{formatIDR(r.extensionFee)}</span>
                   </td>
                   <td>
                     <span className="block text-slate-800">{formatDate(r.pawn.due_date)}</span>
-                    <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${levelStyle[r.level].badge}`}>
+                    <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${levelStyle[r.level].badge}`}>
                       {levelText(r)}
                     </span>
                   </td>
@@ -159,7 +150,7 @@ export const Overdue: React.FC = () => {
                       type="button"
                       disabled={!r.pawn.customer?.phone}
                       onClick={() => openWhatsApp(r.pawn.customer?.phone || '', buildReminderMessage(r))}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       WA Nasabah
@@ -167,7 +158,7 @@ export const Overdue: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate(`/pawn-transactions/${r.pawn.id}`)}
-                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
                       Proses
                       <ArrowRight className="w-3.5 h-3.5" />

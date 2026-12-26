@@ -48,13 +48,13 @@ const TAB_ROUTES: TabRoute[] = [
   { path: '/pawn-transactions', label: 'Transaksi Gadai', element: <PawnTransactions /> },
   { path: '/pawn-transactions/:id', label: 'Detail Gadai', element: <PawnDetail /> },
   { path: '/payments', label: 'Pembayaran', element: <Payments /> },
-  { path: '/inventory', label: 'Inventory', element: <Inventory /> },
+  { path: '/inventory', label: 'Gudang', element: <Inventory /> },
   { path: '/overdue', label: 'Jatuh Tempo', element: <Overdue /> },
   { path: '/reports', label: 'Laporan', element: <Reports /> },
   { path: '/users', label: 'Pengguna', element: <Users /> },
   { path: '/branches', label: 'Cabang', element: <Branches /> },
-  { path: '/settings', label: 'Tarif Ijarah & LTV', element: <Settings /> },
-  { path: '/audit-logs', label: 'Audit Log', element: <AuditLogs /> },
+  { path: '/settings', label: 'Tarif & LTV', element: <Settings /> },
+  { path: '/audit-logs', label: 'Riwayat Aktivitas', element: <AuditLogs /> },
 ];
 
 // Halaman Appraisal & Harga Pasar lama sudah digabung ke langkah 3 Gadai Baru
@@ -97,10 +97,10 @@ const RouteFallback = () => (
 );
 
 const NoAccess: React.FC = () => (
-  <div className="mx-auto mt-16 max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-900">
+  <div className="mx-auto mt-16 max-w-md rounded-lg border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-900">
     <ShieldAlert className="mx-auto mb-2 h-8 w-8 text-amber-600" />
     <p className="font-semibold">Anda tidak punya akses ke halaman ini.</p>
-    <p className="mt-1 text-xs text-amber-800">Hubungi Super Admin jika perlu akses.</p>
+    <p className="mt-1 text-[13px] text-amber-800">Hubungi Owner jika perlu akses.</p>
   </div>
 );
 
@@ -207,8 +207,8 @@ export const TabWorkspace: React.FC = () => {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Bar tab ala aplikasi desktop: setiap fitur yang dibuka jadi tab */}
-      <div className="flex items-end gap-1 border-b border-slate-300 bg-[#e9ebe6] px-2 pt-1.5">
-        <div ref={tabBarRef} className="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto [scrollbar-width:none]">
+      <div className="flex h-10 shrink-0 items-stretch gap-1 border-b border-slate-200 bg-white px-3 lg:px-5">
+        <div ref={tabBarRef} className="flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto [scrollbar-width:none]">
           {tabs.map((t) => {
             const active = t.key === activeKey;
             return (
@@ -218,12 +218,12 @@ export const TabWorkspace: React.FC = () => {
                 title={t.url}
                 onClick={() => !active && navigate(t.url)}
                 onAuxClick={(e) => e.button === 1 && closeTab(t.key)}
-                className={`group flex h-8 shrink-0 cursor-pointer select-none items-center gap-2 rounded-t-md border border-b-0 pl-3 text-[12px] font-medium transition-colors ${
+                className={`group flex shrink-0 cursor-pointer select-none items-center gap-1.5 border-b-2 pl-3 text-[13px] transition-colors ${
                   t.key === HOME ? 'pr-3' : 'pr-1.5'
                 } ${
                   active
-                    ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
-                    : 'border-slate-300 bg-[#d9dcd5] text-slate-700 hover:bg-[#cfd3ca]'
+                    ? 'border-blue-600 font-medium text-blue-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-900'
                 }`}
               >
                 <span className="max-w-[180px] truncate">{t.label}</span>
@@ -236,10 +236,10 @@ export const TabWorkspace: React.FC = () => {
                       closeTab(t.key);
                     }}
                     className={`grid h-5 w-5 place-items-center rounded ${
-                      active ? 'text-white/80 hover:bg-white/20 hover:text-white' : 'text-slate-500 hover:bg-slate-400/40 hover:text-slate-900'
+                      active ? 'text-blue-600 hover:bg-blue-50' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
                     }`}
                   >
-                    <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    <X className="h-3.5 w-3.5" strokeWidth={2} />
                   </button>
                 )}
               </div>
@@ -247,12 +247,12 @@ export const TabWorkspace: React.FC = () => {
           })}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 pb-1">
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             onClick={() => reloadTab(activeKey)}
             title="Muat ulang tab ini"
-            className="grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-slate-300/60 hover:text-slate-900"
+            className="grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           >
             <RotateCw className="h-3.5 w-3.5" />
           </button>
@@ -261,7 +261,7 @@ export const TabWorkspace: React.FC = () => {
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
               title="Daftar tab terbuka"
-              className="flex h-7 items-center gap-0.5 rounded px-1.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-300/60 hover:text-slate-900"
+              className="flex h-7 items-center gap-0.5 rounded px-1.5 text-[12px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             >
               {tabs.length}
               <ChevronDown className="h-3.5 w-3.5" />
@@ -277,8 +277,8 @@ export const TabWorkspace: React.FC = () => {
                         setMenuOpen(false);
                         navigate(t.url);
                       }}
-                      className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs ${
-                        t.key === activeKey ? 'bg-emerald-50 font-semibold text-emerald-800' : 'text-slate-700 hover:bg-slate-50'
+                      className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-[13px] ${
+                        t.key === activeKey ? 'bg-blue-50 font-semibold text-blue-800' : 'text-slate-700 hover:bg-slate-50'
                       }`}
                     >
                       <span className="truncate">{t.label}</span>
@@ -289,7 +289,7 @@ export const TabWorkspace: React.FC = () => {
                   type="button"
                   onClick={closeAll}
                   disabled={tabs.length <= 1}
-                  className="w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40"
+                  className="w-full border-t border-slate-100 px-3 py-2 text-left text-[13px] font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40"
                 >
                   Tutup semua tab
                 </button>
@@ -311,7 +311,7 @@ export const TabWorkspace: React.FC = () => {
               className={`absolute inset-0 overflow-y-auto ${active ? '' : 'hidden'}`}
               aria-hidden={!active}
             >
-              <div className="mx-auto w-full max-w-[1480px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+              <div className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
                 <TabActiveContext.Provider value={active}>
                   <Suspense fallback={<RouteFallback />}>
                     <Routes location={t.url}>{routeElements}</Routes>
