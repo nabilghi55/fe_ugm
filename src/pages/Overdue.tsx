@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MessageCircle, RefreshCw, BellRing, CalendarClock, AlertTriangle, ArrowRight } from 'lucide-react';
+import { MessageCircle, BellRing, CalendarClock, AlertTriangle, ArrowRight } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { currentPeriodLabel, MAX_EXTENSIONS } from '../utils/periods';
 import { useRefreshOnActivate } from '../utils/dataSync';
@@ -72,14 +72,6 @@ export const Overdue: React.FC = () => {
             Siklus gadai {CYCLE_DAYS} hari. Pengingat muncul mulai H-{REMIND_BEFORE_DAYS} sebelum jatuh tempo, di setiap siklus perpanjangan.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={load}
-          className="px-3 py-2 rounded-md bg-white border border-slate-200 text-slate-700 text-[13px] font-semibold inline-flex items-center gap-1.5 hover:bg-slate-50 cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Muat Ulang
-        </button>
       </div>
 
       {/* Ringkasan */}

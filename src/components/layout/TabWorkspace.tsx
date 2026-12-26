@@ -125,6 +125,8 @@ export const TabWorkspace: React.FC = () => {
   });
   const [reloadKeys, setReloadKeys] = useState<Record<string, number>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const [spinning, setSpinning] = useState(false);
+  const spinTimer = useRef<number>();
   const scrollPos = useRef<Record<string, number>>({});
   const paneRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const tabBarRef = useRef<HTMLDivElement>(null);
@@ -202,7 +204,13 @@ export const TabWorkspace: React.FC = () => {
     navigate(HOME);
   };
 
-  const reloadTab = (key: string) => setReloadKeys((r) => ({ ...r, [key]: (r[key] || 0) + 1 }));
+  // Ambil ulang data halaman aktif; ikon berputar sebentar sebagai tanda tombol bekerja
+  const reloadTab = (key: string) => {
+    setReloadKeys((r) => ({ ...r, [key]: (r[key] || 0) + 1 }));
+    setSpinning(true);
+    window.clearTimeout(spinTimer.current);
+    spinTimer.current = window.setTimeout(() => setSpinning(false), 700);
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -247,14 +255,16 @@ export const TabWorkspace: React.FC = () => {
           })}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => reloadTab(activeKey)}
-            title="Muat ulang tab ini"
-            className="grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            title="Ambil data terbaru halaman ini"
+            aria-label="Refresh"
+            className="flex h-7 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
           >
-            <RotateCw className="h-3.5 w-3.5" />
+            <RotateCw className={`h-3.5 w-3.5 ${spinning ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Refresh</span>
           </button>
           <div className="relative" ref={menuRef}>
             <button
